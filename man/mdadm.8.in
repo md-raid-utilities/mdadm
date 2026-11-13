@@ -320,7 +320,7 @@ says to get a list of array devices from
 .TP
 .BR \-e ", " \-\-metadata=
 Declare the style of RAID metadata (superblock) to be used.  The
-default is {DEFAULT_METADATA} for
+default is @DEFAULT_METADATA@ for
 .BR \-\-create ,
 and to guess for other operations.
 The default can be overridden by setting the
@@ -332,7 +332,7 @@ keyword in
 
 Options are:
 .RS
-.ie '{DEFAULT_METADATA}'0.90'
+.ie '@DEFAULT_METADATA@'0.90'
 .IP "0, 0.90, default"
 .el
 .IP "0, 0.90"
@@ -341,7 +341,7 @@ Use the original 0.90 format superblock.  This format limits arrays to
 greater to 2 terabytes.  It is also possible for there to be confusion
 about whether the superblock applies to a whole device or just the
 last partition, if that partition starts on a 64K boundary.
-.ie '{DEFAULT_METADATA}'0.90'
+.ie '@DEFAULT_METADATA@'0.90'
 .IP "1, 1.0, 1.1, 1.2"
 .el
 .IP "1, 1.0, 1.1, 1.2 default"
@@ -352,7 +352,7 @@ sub-versions store the superblock at different locations on the
 device, either at the end (for 1.0), at the start (for 1.1) or 4K from
 the start (for 1.2).  "1" is equivalent to "1.2" (the commonly
 preferred 1.x format).
-'if '{DEFAULT_METADATA}'1.2'  "default" is equivalent to "1.2".
+'if '@DEFAULT_METADATA@'1.2'  "default" is equivalent to "1.2".
 .IP ddf
 Use the "Industry Standard" DDF (Disk Data Format) format defined by
 SNIA. DDF is deprecated and there is no active development around it.
@@ -1720,7 +1720,7 @@ under
 .B \-\-udev\-rules=
 it generates the udev rules to the file that handles hot-plug bare devices.
 Given the POLICYs defined under
-.IR {CONFFILE}\ (or {CONFFILE2})
+.IR @CONFFILE@\ (or @CONFFILE2@)
 
 See
 .BR mdadm.conf (5)
@@ -1730,7 +1730,7 @@ for more details and usage examples about POLICY.
 .TP
 .BR \-\-rebuild\-map ", " \-r
 Rebuild the map file
-.RB ( {MAP_PATH} )
+.RB ( @MAP_PATH@ )
 that
 .I mdadm
 uses to help track which arrays are currently being assembled.
@@ -1959,7 +1959,7 @@ does not create any entries in
 but leaves that to
 .IR udev .
 It does record information in
-.B {MAP_PATH}
+.B @MAP_PATH@
 which will allow
 .I udev
 to choose the correct name.
@@ -2941,7 +2941,7 @@ current host, the device will be rejected.
 .PP
 .I mdadm
 keeps a list of arrays that it has partially assembled in
-.BR {MAP_PATH} .
+.BR @MAP_PATH@ .
 If no array exists which matches
 the metadata on the new device,
 .I mdadm
@@ -3228,19 +3228,19 @@ uses this to find arrays when
 is given in Misc mode, and to monitor array reconstruction
 on Monitor mode.
 
-.SS {CONFFILE} (or {CONFFILE2})
+.SS @CONFFILE@ (or @CONFFILE2@)
 
 Default config file.  See
 .BR mdadm.conf (5)
 for more details.
 
-.SS {CONFFILE}.d (or {CONFFILE2}.d)
+.SS @CONFFILE@.d (or @CONFFILE2@.d)
 
 Default directory containing configuration files.  See
 .BR mdadm.conf (5)
 for more details.
 
-.SS {MAP_PATH}
+.SS @MAP_PATH@
 When
 .B \-\-incremental
 mode is used, this file gets a list of arrays currently being created.

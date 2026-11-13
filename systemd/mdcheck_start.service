@@ -12,4 +12,4 @@ Documentation=man:mdadm(8)
 
 [Service]
 Type=simple
-ExecStart=MISCDIR/mdcheck --restart
+ExecStart=@MISCDIR@/mdcheck --restart
