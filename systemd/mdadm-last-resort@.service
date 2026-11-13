@@ -6,4 +6,4 @@ Documentation=man:mdadm(8)
 
 [Service]
 Type=oneshot
-ExecStart=BINDIR/mdadm --run /dev/%i
+ExecStart=@BINDIR@/mdadm --run /dev/%i
