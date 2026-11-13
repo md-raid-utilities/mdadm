@@ -16,7 +16,7 @@ UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assemb
 all: $(UDEV_RULES)
 
 %.rules: %.rules.in
-	sed -e 's,BINDIR,$(BINDIR),g' $< > $@
+	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 
 install: $(UDEV_RULES)
 	$(INSTALL) -D -m 0644 -t $(DESTDIR)$(UDEVDIR)/rules.d $^

@@ -28,4 +28,4 @@ Documentation=man:mdadm(8)
 # - --fork (Type=forking must be added, not recommended and not needed with systemd)
 # - --pid-file (allowed only when --fork selected)
 
-ExecStart=BINDIR/mdadm --monitor --scan
+ExecStart=@BINDIR@/mdadm --monitor --scan

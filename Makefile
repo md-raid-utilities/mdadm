@@ -248,13 +248,13 @@ raid6check : raid6check.o mdadm.h $(CHECK_OBJS)
 	$(CC) $(CXFLAGS) $(LDFLAGS) -o raid6check raid6check.o $(CHECK_OBJS) -lrt
 
 man/mdadm.8 : man/mdadm.8.in
-	sed -e 's/{DEFAULT_METADATA}/$(DEFAULT_METADATA)/g' \
-	-e 's,{MAP_PATH},$(MAP_PATH),g' -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  man/mdadm.8.in > man/mdadm.8
+	sed -e 's/@DEFAULT_METADATA@/$(DEFAULT_METADATA)/g' \
+	-e 's,@MAP_PATH@,$(MAP_PATH),g' -e 's,@CONFFILE@,$(CONFFILE),g' \
+	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
 
 man/mdadm.conf.5 : man/mdadm.conf.5.in
-	sed -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  man/mdadm.conf.5.in > man/mdadm.conf.5
+	sed -e 's,@CONFFILE@,$(CONFFILE),g' \
+	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
 
 mdadm.man : man/mdadm.8
 	man -l man/mdadm.8 > mdadm.man
@@ -291,17 +291,17 @@ install-udev:
 
 install-systemd: systemd/mdmon@.service
 	@for file in $(SYSTEMD_UNITS); \
-	do sed -e 's,BINDIR,$(BINDIR),g;s,MISCDIR,$(MISCDIR),g' systemd/$$file > .install.tmp.2 && \
+	do sed -e 's,@BINDIR@,$(BINDIR),g;s,@MISCDIR@,$(MISCDIR),g' systemd/$$file > .install.tmp.2 && \
 	   $(INSTALL) -D -m 644 .install.tmp.2 $(DESTDIR)$(SYSTEMD_DIR)/$$file ; \
 	   rm -f .install.tmp.2; \
 	done
 	@for file in mdadm.shutdown ; \
-	do sed -e 's,BINDIR,$(BINDIR),g' systemd/$$file > .install.tmp.3 && \
+	do sed -e 's,@BINDIR@,$(BINDIR),g' systemd/$$file > .install.tmp.3 && \
 	   $(INSTALL) -D -m 755  .install.tmp.3 $(DESTDIR)$(SYSTEMD_DIR)-shutdown/$$file ; \
 	   rm -f .install.tmp.3; \
 	done
 	@for file in mdcheck ; \
-	do sed -e 's,BINDIR,$(BINDIR),g' misc/$$file > .install.tmp.4 && \
+	do sed -e 's,@BINDIR@,$(BINDIR),g' misc/$$file > .install.tmp.4 && \
 	   $(INSTALL) -D -m 755  .install.tmp.4 $(DESTDIR)$(MISCDIR)/$$file ; \
 	   rm -f .install.tmp.4; \
 	done
