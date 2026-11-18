@@ -179,40 +179,61 @@ char *fd2kname(int fd)
 	return NULL;
 }
 
+/**
+ * devid2devnm() - Get the kernel name of the whole device for a device ID.
+ * @devid: Device ID to resolve.
+ *
+ * Works for any block device, not only MD. Partitions are resolved to their
+ * parent device. When the sysfs link cannot be used, fall back to deriving
+ * the name from the device number, which is possible for MD devices only.
+ *
+ * The /sys/dev/block/MAJOR:MINOR link is expected to look like:
+ *    .../block/mdXXX
+ *    .../block/mdXXX/mdXXXpYY
+ *    .../block/md_FOO
+ *    .../block/sdX/sdXN
+ * so the component following "/block/" is the name of the whole device.
+ */
 char *devid2devnm(dev_t devid)
 {
-	char path[30];
-	char link[200];
 	static char devnm[32];
-	char *cp, *ep;
-	int n;
+	char link[PATH_MAX];
+	char path[64];
+	ssize_t len;
+	char *name;
+	char *end;
+	int ret;
 
-	/* Might be an extended-minor partition or a
-	 * named md device. Look at the
-	 * /sys/dev/block/%d:%d link which must look like
-	 *    ../../block/mdXXX/mdXXXpYY
-	 * or
-	 *    ...../block/md_FOO
-	 */
-	sprintf(path, "/sys/dev/block/%d:%d", major(devid), minor(devid));
-	n = readlink(path, link, sizeof(link) - 1);
-	if (n > 0) {
-		link[n] = 0;
-		cp = strstr(link, "/block/");
-		if (cp) {
-			cp += 7;
-			ep = strchr(cp, '/');
-			if (ep)
-				*ep = 0;
-			snprintf(devnm, sizeof(devnm), "%s", cp);
-			return devnm;
-		}
-	}
+	ret = snprintf(path, sizeof(path), "/sys/dev/block/%d:%d",
+		       major(devid), minor(devid));
+	if (ret < 0)
+		goto fallback;
+
+	len = readlink(path, link, sizeof(link) - 1);
+	if (len <= 0 || len == (ssize_t)sizeof(link) - 1)
+		goto fallback;
+	link[len] = '\0';
+
+	name = strstr(link, "/block/");
+	if (!name)
+		goto fallback;
+	name += sizeof("/block/") - 1;
+
+	end = strchr(name, '/');
+	if (end)
+		*end = '\0';
+	if (!name[0])
+		goto fallback;
+
+	snprintf(devnm, sizeof(devnm), "%s", name);
+	return devnm;
+
+fallback:
 	if (major(devid) == MD_MAJOR)
-		sprintf(devnm,"md%d", minor(devid));
+		snprintf(devnm, sizeof(devnm), "md%d", minor(devid));
 	else if (major(devid) == (unsigned)get_mdp_major())
-		sprintf(devnm,"md_d%d",
-			(minor(devid)>>MdpMinorShift));
+		snprintf(devnm, sizeof(devnm), "md_d%d",
+			 minor(devid) >> MdpMinorShift);
 	else
 		return NULL;
 
