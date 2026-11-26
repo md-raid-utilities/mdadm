@@ -490,6 +490,7 @@ enum special_options {
 	WriteJournal,
 	ConsistencyPolicy,
 	LogicalBlockSize,
+	PlatformFirmwareCompatibility,
 };
 
 enum update_opt {
@@ -632,6 +633,7 @@ struct context {
 	int	nodes;
 	char	*homecluster;
 	char	*metadata;
+	char	*pfc;
 };
 
 struct shape {
