@@ -30,6 +30,7 @@
 #include "mddev.h"
 #include "mdstat.h"
 #include "md_p.h"
+#include "pfc/pfc.h"
 #include "udev.h"
 #include "xmalloc.h"
 
@@ -323,6 +324,7 @@ int main(int argc, char *argv[])
 		case Dump:
 		case Restore:
 		case Action:
+		case PlatformFirmwareCompatibilityMD:
 			newmode = MISC;
 			break;
 
@@ -1238,6 +1240,14 @@ int main(int argc, char *argv[])
 		case O(CREATE, PlatformFirmwareCompatibility):
 			c.pfc = optarg;
 			continue;
+		case O(MISC, PlatformFirmwareCompatibilityMD):
+			if (devmode && devmode != PlatformFirmwareCompatibilityMD) {
+				pr_err("--pfc-md must be the only option\n");
+				exit(2);
+			}
+			devmode = PlatformFirmwareCompatibilityMD;
+			c.pfc = optarg;
+			continue;
 		}
 		/* We have now processed all the valid options. Anything else is
 		 * an error
@@ -1597,7 +1607,21 @@ int main(int argc, char *argv[])
 		rv = Create(ss, &ident, devs_found - 1, devlist->next, &s, &c);
 		break;
 	case MISC:
-		if (devmode == 'E') {
+		if (devmode == PlatformFirmwareCompatibilityMD) {
+			if (!c.pfc) {
+				pr_err("--pfc-md requires a verifier type (e.g. --pfc-md=example_option)\n");
+				exit(2);
+			}
+			if (devlist == NULL) {
+				pr_err("--pfc-md requires an md device name\n");
+				exit(2);
+			}
+			if (devlist->next) {
+				pr_err("--pfc-md only supports a single md device\n");
+				exit(2);
+			}
+			rv = pfc_md_verify(devlist->devname, c.pfc);
+		} else if (devmode == 'E') {
 			if (devlist == NULL && !c.scan) {
 				pr_err("No devices to examine\n");
 				exit(2);

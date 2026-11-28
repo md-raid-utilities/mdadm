@@ -491,6 +491,7 @@ enum special_options {
 	ConsistencyPolicy,
 	LogicalBlockSize,
 	PlatformFirmwareCompatibility,
+	PlatformFirmwareCompatibilityMD,
 };
 
 enum update_opt {

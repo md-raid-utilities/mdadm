@@ -1543,6 +1543,18 @@ absolute filepath or a link, e.g.
 .IR /sys/devices/pci0000:00/0000:00:1f.2 .
 
 .TP
+.BR \-\-pfc\-md=
+Check an MD device for compatibility with the specified platform firmware
+profile. Currently, only the VROC Graid profile is supported. Exactly one
+MD device must be specified.
+Normally, mdadm detects operations that would invalidate firmware compatibility
+and rejects them before the array configuration is modified. This option allows
+firmware compatibility verification to be performed at any time after manual or
+automated reconfiguration, providing assurance that the array remains bootable.
+It may also be used by other system utilities to validate RAID configurations
+independently of configuration changes.
+
+.TP
 .BR \-Y ", " \-\-export
 When used with
 .BR \-\-detail ,
