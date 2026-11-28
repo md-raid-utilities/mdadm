@@ -1269,6 +1269,16 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 		goto abort_locked;
 	}
 
+	if (c->pfc && fail == 0) {
+		/*
+		 * Last-resort check: Create determines the feature set, so failures here
+		 * usually mean the earlier shape-based verification needs updating.
+		 */
+		if (pfc_verify_featureset(st, devlist, pfc_get_option_from_str(c->pfc)) !=
+		    MDADM_STATUS_SUCCESS)
+			goto abort_locked;
+	}
+
 	if (add_disks(mdfd, &info, s, c, st, &map, devlist, total_slots,
 		      have_container, insert_point, major_num, chosen_name))
 		goto abort_locked;
