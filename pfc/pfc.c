@@ -10,9 +10,13 @@
  */
 
 #include "pfc.h"
+#include "pfc_verifiers.h"
 #include "../mdadm.h"
 
+#define PFC_VROC_GRAID_OPT_STR "vroc_graid"
+
 mapping_t pfc_options[] = {
+	{ PFC_VROC_GRAID_OPT_STR,    PFC_VROC_GRAID },
 	{ NULL,                      PFC_UNKNOWN },
 };
 
@@ -43,9 +47,13 @@ mdadm_status_t pfc_create_mode_verifier(struct pfc_raid_params *pfc_rp)
 	if (!pfc_rp || !pfc_rp->shape)
 		return MDADM_STATUS_ERROR;
 
-	pr_err_pfc("PFC option %d is not supported yet\n",
-		   pfc_rp->pfc_option);
-	return MDADM_STATUS_ERROR;
+	switch (pfc_rp->pfc_option) {
+	case PFC_VROC_GRAID:
+		return pfc_vroc_graid_verify_raid_shape(pfc_rp);
+	default:
+		pr_err_pfc("Create: unsupported option: %d\n", pfc_rp->pfc_option);
+		return MDADM_STATUS_ERROR;
+	}
 }
 
 mdadm_status_t
@@ -54,6 +62,11 @@ pfc_verify_featureset(struct supertype *st, struct mddev_dev *devlist, enum pfc_
 	if (!devlist || !st)
 		return MDADM_STATUS_ERROR;
 
-	pr_err_pfc("PFC option %d is not supported yet\n", pfc_option);
-	return MDADM_STATUS_ERROR;
+	switch (pfc_option) {
+	case PFC_VROC_GRAID:
+		return pfc_vroc_graid_verify_featureset(st, devlist);
+	default:
+		pr_err_pfc("Featureset verifier: unsupported option: %d\n", pfc_option);
+		return MDADM_STATUS_ERROR;
+	}
 }

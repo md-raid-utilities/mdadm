@@ -179,7 +179,7 @@ OBJS = mdadm.o config.o policy.o mdstat.o  ReadMe.o uuid.o util.o maps.o lib.o u
        super-mbr.o super-gpt.o \
        restripe.o sysfs.o sha1.o mapfile.o crc32.o msg.o xmalloc.o \
        platform-intel.o probe_roms.o crc32c.o drive_encryption.o \
-       pfc/pfc.o
+       pfc/pfc.o pfc/pfc_vroc_graid.o
 
 CHECK_OBJS = restripe.o uuid.o sysfs.o maps.o lib.o xmalloc.o dlink.o
 

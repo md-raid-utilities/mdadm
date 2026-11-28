@@ -27,6 +27,7 @@ struct supertype;
  * enum pfc_option_e - PFC option types.
  */
 enum pfc_option_e {
+	PFC_VROC_GRAID = 0,
 	PFC_UNKNOWN = -1,
 };
 
