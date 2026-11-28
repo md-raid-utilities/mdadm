@@ -27,6 +27,7 @@
 #include	"mddev.h"
 #include	"udev.h"
 #include	"xmalloc.h"
+#include	"pfc/pfc.h"
 
 #include	<ctype.h>
 #include	<fcntl.h>
@@ -535,6 +536,7 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 	unsigned long long newsize;
 	mdu_array_info_t inf;
 	int major_num = BITMAP_MAJOR_HI;
+	struct pfc_raid_params pfc_params = {0};
 
 	if (s->btype == BitmapCluster) {
 		major_num = BITMAP_MAJOR_CLUSTERED;
@@ -904,6 +906,31 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 					"    --metadata=0.90\n");
 			}
 			close(fd);
+		}
+	}
+
+	if (c->pfc && fail == 0) {
+		if (pfc_is_option_known(c->pfc) != MDADM_STATUS_SUCCESS) {
+			pr_err("Unknown Platform Firmware Compatibility option: %s\n", c->pfc);
+			return 1;
+		}
+
+		pfc_params = (struct pfc_raid_params) {
+			.pfc_option = pfc_get_option_from_str(c->pfc),
+			.shape = s,
+			.metadata_version = st->minor_version,
+			// Empty if default metadata is used, otherwise the metadata string
+			.metadata_str = c->metadata,
+			.devlist = devlist,
+			.homehost = c->homehost,
+		};
+
+		if (pfc_create_mode_verifier(&pfc_params) == MDADM_STATUS_SUCCESS) {
+			pr_err("Platform Firmware Compatibility check verified successfully: %s\n",
+				c->pfc);
+		} else {
+			pr_err("Platform Firmware Compatibility check failed: %s\n", c->pfc);
+			return 1;
 		}
 	}
 
