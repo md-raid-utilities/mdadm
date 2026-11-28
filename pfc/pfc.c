@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Platform Firmware Compatibility checks.
+ *
+ * Verify if request RAID is compatible with requested platform firmware.
+ *
+ * Copyright (C) 2026 Graid Technology Inc.
+ *      Author: Blazej Kucman <blazej.kucman@graidtech.com>
+ *      Author: Mateusz Kusiak <mateusz.kusiak@graidtech.com>
+ */
+
+#include "pfc.h"
+#include "../mdadm.h"
+
+mapping_t pfc_options[] = {
+	{ NULL,                      PFC_UNKNOWN },
+};
+
+char *get_boot_option_str(enum pfc_option_e pfc_option)
+{
+	return map_num(pfc_options, pfc_option);
+}
+
+enum pfc_option_e pfc_get_option_from_str(const char *pfc_option_str)
+{
+	if (!pfc_option_str)
+		return PFC_UNKNOWN;
+
+	return map_name(pfc_options, (char *)pfc_option_str);
+}
+
+mdadm_status_t pfc_is_option_known(const char *pfc_option_str)
+{
+	if (!pfc_option_str)
+		return MDADM_STATUS_ERROR;
+	if (map_name(pfc_options, (char *)pfc_option_str) == PFC_UNKNOWN)
+		return MDADM_STATUS_ERROR;
+	return MDADM_STATUS_SUCCESS;
+}
+
+mdadm_status_t pfc_create_mode_verifier(struct pfc_raid_params *pfc_rp)
+{
+	if (!pfc_rp || !pfc_rp->shape)
+		return MDADM_STATUS_ERROR;
+
+	pr_err_pfc("PFC option %d is not supported yet\n",
+		   pfc_rp->pfc_option);
+	return MDADM_STATUS_ERROR;
+}
+
+mdadm_status_t
+pfc_verify_featureset(struct supertype *st, struct mddev_dev *devlist, enum pfc_option_e pfc_option)
+{
+	if (!devlist || !st)
+		return MDADM_STATUS_ERROR;
+
+	pr_err_pfc("PFC option %d is not supported yet\n", pfc_option);
+	return MDADM_STATUS_ERROR;
+}
