@@ -1596,6 +1596,8 @@ extern int conf_name_is_free(char *name);
 extern bool is_devname_ignore(const char *devname);
 extern bool is_devname_md_numbered(const char *devname);
 extern bool is_devname_md_d_numbered(const char *devname);
+extern bool is_nvme_device(const char *devname);
+extern bool is_sata_device(const char *devname);
 extern int conf_verify_devnames(struct mddev_ident *array_list);
 extern int devname_matches(char *name, char *match);
 extern struct mddev_ident *conf_match(struct supertype *st,
