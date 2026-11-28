@@ -70,3 +70,10 @@ pfc_verify_featureset(struct supertype *st, struct mddev_dev *devlist, enum pfc_
 		return MDADM_STATUS_ERROR;
 	}
 }
+
+mdadm_status_t pfc_md_verify(const char *volume_name, const char *pfc_option_str)
+{
+	pr_err_pfc("MD device verifier: option %s is not supported yet\n", pfc_option_str);
+	pr_err_pfc("MD device verification failed: %s\n", volume_name);
+	return MDADM_STATUS_ERROR;
+}

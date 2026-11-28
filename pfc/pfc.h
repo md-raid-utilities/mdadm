@@ -89,4 +89,14 @@ mdadm_status_t pfc_is_option_known(const char *pfc_option_str);
  */
 enum pfc_option_e pfc_get_option_from_str(const char *pfc_option_str);
 
+/**
+ * pfc_md_verify - Verify if MD device is compatible with firmware driver.
+ *
+ * @volume_name: Name of the MD device.
+ * @pfc_option_str: PFC option string.
+ *
+ * Return: mdadm_status_t indicating success or error.
+ */
+mdadm_status_t pfc_md_verify(const char *volume_name, const char *pfc_option_str);
+
 #endif /* PFC_H */
