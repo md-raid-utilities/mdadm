@@ -1224,14 +1224,17 @@ int dev_open(char *dev, int flags)
 	return fd;
 }
 
-int open_dev_flags(char *devnm, int flags)
+int open_dev_by_devid(dev_t devid, int flags)
 {
-	dev_t devid;
 	char buf[20];
 
-	devid = devnm2devid(devnm);
-	sprintf(buf, "%d:%d", major(devid), minor(devid));
+	snprintf(buf, sizeof(buf), "%d:%d", major(devid), minor(devid));
 	return dev_open(buf, flags);
+}
+
+int open_dev_flags(char *devnm, int flags)
+{
+	return open_dev_by_devid(devnm2devid(devnm), flags);
 }
 
 int open_dev(char *devnm)
