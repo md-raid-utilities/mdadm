@@ -12,6 +12,7 @@
 
 #include "../mdadm.h"
 #include "../xmalloc.h"
+#include "../drive_encryption.h"
 
 #include "pfc.h"
 #include "pfc_verifiers.h"
@@ -211,6 +212,188 @@ static int get_max_drives_for_level(const struct vroc_graid_caps *caps, int leve
 	default:
 		return -1;
 	}
+}
+
+/**
+ * free_devlist - Free the list of MD devices.
+ * @devlist: Pointer to the head of the device list.
+ *
+ * Frees all memory associated with the device list.
+ */
+static void free_devlist(struct mddev_dev *devlist)
+{
+	struct mddev_dev *dv, *next;
+
+	for (dv = devlist; dv; dv = next) {
+		next = dv->next;
+		free(dv->devname);
+		free(dv);
+	}
+}
+
+/**
+ * verify_mixed_controllers - Verify that all devices in the RAID array are controlled,
+ *			      by the same type of controller supported by VROC Graid.
+ *
+ * @devlist: List of devices in the RAID array.
+ * @detected_controller_type: Output parameter to store the detected controller type.
+ *
+ * Returns: MDADM_STATUS_SUCCESS if all devices have the same controller type,
+ *	    MDADM_STATUS_ERROR otherwise.
+ */
+static mdadm_status_t
+verify_mixed_controllers(struct mddev_dev *devlist,
+			 enum vroc_graid_cntr_type_e *detected_cntrl)
+{
+	enum vroc_graid_cntr_type_e expected_controller_type = VROC_GRAID_CONTROLLER_UNKNOWN;
+	enum vroc_graid_cntr_type_e controller_type = VROC_GRAID_CONTROLLER_UNKNOWN;
+	struct mddev_dev *dv;
+	bool first = true;
+
+	if (!devlist)
+		return MDADM_STATUS_ERROR;
+
+	for (dv = devlist; dv; dv = dv->next) {
+		if (is_nvme_device(dv->devname) != 0)
+			controller_type = VROC_GRAID_CONTROLLER_NVME;
+		else if (is_sata_device(dv->devname) != 0)
+			controller_type = VROC_GRAID_CONTROLLER_SATA;
+		if (first) {
+			expected_controller_type = controller_type;
+			first = false;
+		} else if (controller_type != expected_controller_type) {
+			pr_err_vroc_graid("mixed controller types detected: %d and %d\n",
+				   expected_controller_type, controller_type);
+			return MDADM_STATUS_ERROR;
+		}
+		controller_type = VROC_GRAID_CONTROLLER_UNKNOWN;
+	}
+
+	*detected_cntrl = expected_controller_type;
+	return MDADM_STATUS_SUCCESS;
+}
+
+/**
+ * read_md_raid_params - Read RAID parameters from the specified MD device.
+ *			 Only supports native 1.x superblocks.
+ *
+ * @md_device: Path to the MD device (e.g., /dev/md0).
+ * @params: Pointer to the structure where RAID parameters will be stored.
+ *
+ * Returns: MDADM_STATUS_SUCCESS on success, MDADM_STATUS_ERROR on failure.
+ */
+static mdadm_status_t read_md_raid_params(const char *md_device, struct pfc_raid_params *params)
+{
+	mdadm_status_t status = MDADM_STATUS_SUCCESS;
+	struct mddev_dev *devlist_tail = NULL;
+	struct mdp_superblock_1 *mdp_super1;
+	struct mddev_dev *devlist = NULL;
+	struct supertype *st = NULL;
+	struct mdinfo *sra;
+	struct mdinfo *d;
+	int mdfd = -1;
+	int dfd = -1;
+	size_t len;
+	char *sep;
+
+	assert(md_device);
+	assert(params && params->shape && params->homehost);
+
+	mdfd = open(md_device, O_RDONLY);
+	if (!is_fd_valid(mdfd))
+		return MDADM_STATUS_ERROR;
+
+	sra = sysfs_read(mdfd, NULL, GET_DEVS);
+	if (!sra || sra->devs == NULL) {
+		pr_err_vroc_graid("Cannot load sysfs for %s\n", fd2kname(mdfd));
+		status = MDADM_STATUS_ERROR;
+		goto out;
+	}
+
+	dfd = open_dev_by_devid(makedev(sra->devs->disk.major,
+					sra->devs->disk.minor), O_RDONLY);
+	if (!is_fd_valid(dfd)) {
+		pr_err_vroc_graid("Cannot open a member device\n");
+		status = MDADM_STATUS_ERROR;
+		goto out;
+	}
+	st = guess_super(dfd);
+	if (!st || !st->ss) {
+		pr_err_vroc_graid("Cannot guess member superblock\n");
+		status = MDADM_STATUS_ERROR;
+		goto out;
+	}
+
+	 /* ... guess_super frees the sb, so load it again */
+	if (st->ss->load_super(st, dfd, NULL)) {
+		pr_err_vroc_graid("Cannot load member superblock\n");
+		status = MDADM_STATUS_ERROR;
+		goto out;
+	}
+
+	// only native 1.x supported
+	if (st->ss != &super1) {
+		pr_err_vroc_graid("Unsupported member superblock version\n");
+		status = MDADM_STATUS_ERROR;
+		goto out;
+	}
+
+	mdp_super1 = st->sb;
+
+	sep = memchr(mdp_super1->set_name, ':', sizeof(mdp_super1->set_name));
+	if (sep) {
+		len = sep - (char *)mdp_super1->set_name;
+
+		memcpy(params->homehost, mdp_super1->set_name, len);
+		params->homehost[len] = '\0';
+	} else {
+		params->homehost[0] = '\0';
+	}
+
+	params->shape->level = __le32_to_cpu(mdp_super1->level);
+	params->shape->raiddisks = __le32_to_cpu(mdp_super1->raid_disks);
+	params->shape->chunk = __le32_to_cpu(mdp_super1->chunksize) / 2;
+	params->shape->btype = (__le32_to_cpu(mdp_super1->feature_map) & MD_FEATURE_BITMAP_OFFSET)
+				? BitmapInternal : BitmapNone;
+	params->feature_map = __le32_to_cpu(mdp_super1->feature_map);
+	params->metadata_version = st->minor_version;
+
+	for (d = sra->devs; d; d = d->next) {
+		char *dpath;
+		struct mddev_dev *dv;
+
+		// Skip journal disks; count them in shape->journaldisks.
+		if (d->disk.state & (1 << MD_DISK_JOURNAL)) {
+			params->shape->journaldisks++;
+			continue;
+		}
+
+		dpath = map_dev(d->disk.major, d->disk.minor, 0);
+		if (!dpath)
+			continue;
+
+		dv = xcalloc(1, sizeof(*dv));
+		dv->devname = xstrdup(dpath);
+
+		if (!devlist)
+			devlist = dv;
+		else
+			devlist_tail->next = dv;
+		devlist_tail = dv;
+	}
+	params->devlist = devlist;
+
+out:
+	if (st) {
+		st->ss->free_super(st);
+		free(st);
+	}
+
+	sysfs_free(sra);
+	close_fd(&mdfd);
+	close_fd(&dfd);
+
+	return status;
 }
 
 /**
@@ -543,6 +726,72 @@ verify_strip_size(const struct vroc_graid_caps *vroc_caps_table, struct shape *s
 }
 
 /**
+ * verify_encryption - Verify the encryption status of all devices in the RAID array.
+ *		       The function expects the same controller to be guaranteed as input.
+ *
+ * @devlist: The list of devices in the RAID array.
+ * @controller_type: The type of controller managing the devices.
+ *
+ * Returns: MDADM_STATUS_SUCCESS if all devices have a consistent encryption status and
+ *	   are not locked, MDADM_STATUS_ERROR otherwise.
+ */
+static mdadm_status_t
+verify_encryption(struct mddev_dev *devlist, enum vroc_graid_cntr_type_e controller_type)
+{
+	enum encryption_status encryption_status = ENC_STATUS_UNENCRYPTED;
+	struct encryption_information encryption_info;
+	bool encryption_status_set = false;
+	struct mddev_dev *dv;
+	int dfd = -1;
+
+	mdadm_status_t (*get_drive_encryption)(int, struct encryption_information *, int) = NULL;
+
+	if (controller_type == VROC_GRAID_CONTROLLER_NVME)
+		get_drive_encryption = get_nvme_opal_encryption_information;
+	else if (controller_type == VROC_GRAID_CONTROLLER_SATA)
+		get_drive_encryption = get_ata_encryption_information;
+	else {
+		pr_err_vroc_graid("[Encryption] unsupported controller type %d\n", controller_type);
+		return MDADM_STATUS_ERROR;
+	}
+
+	for (dv = devlist; dv; dv = dv->next) {
+		dfd = open(dv->devname, O_RDONLY);
+		if (dfd < 0) {
+			pr_err("cannot open %s: %s\n", dv->devname, strerror(errno));
+			return MDADM_STATUS_ERROR;
+		}
+
+		if (get_drive_encryption(dfd, &encryption_info, 1) == MDADM_STATUS_SUCCESS) {
+			if (encryption_info.status == ENC_STATUS_LOCKED) {
+				pr_err_vroc_graid("[Encryption] Device %s is locked\n",
+						   dv->devname);
+				close_fd(&dfd);
+				return MDADM_STATUS_ERROR;
+			}
+
+			if (!encryption_status_set) {
+				encryption_status = encryption_info.status;
+				encryption_status_set = true;
+			} else if (encryption_status != encryption_info.status) {
+				pr_err_vroc_graid("[Encryption] Mixed encryption status detected\n");
+				close_fd(&dfd);
+				return MDADM_STATUS_ERROR;
+			}
+		} else {
+			pr_err_vroc_graid("[Encryption] failed to get encryption information for \
+					    %s\n", dv->devname);
+			close_fd(&dfd);
+			return MDADM_STATUS_ERROR;
+		}
+		close_fd(&dfd);
+	}
+
+	return MDADM_STATUS_SUCCESS;
+}
+
+
+/**
  * verify_capabilities_params - Verify the VROC Graid capabilities parameters against
  *				the provided RAID parameters.
  *
@@ -674,4 +923,40 @@ pfc_vroc_graid_verify_featureset(struct supertype *st, struct mddev_dev *devlist
 	}
 
 	return MDADM_STATUS_SUCCESS;
+}
+
+mdadm_status_t pfc_vroc_graid_verify_md_device(const char *md_device)
+
+{
+	enum vroc_graid_cntr_type_e controller_type = VROC_GRAID_CONTROLLER_UNKNOWN;
+	mdadm_status_t status = MDADM_STATUS_SUCCESS;
+	struct shape raid_shape = {0};
+	char homehost[MD_NAME_MAX];
+
+	struct pfc_raid_params params = {
+		.shape = &raid_shape,
+		.homehost = homehost,
+	};
+
+	if (!md_device)
+		return MDADM_STATUS_ERROR;
+
+	if (read_md_raid_params(md_device, &params) != MDADM_STATUS_SUCCESS) {
+		free_devlist(params.devlist);
+		pr_err_vroc_graid("failed to read RAID parameters from MD device: %s\n", md_device);
+
+		return MDADM_STATUS_ERROR;
+	}
+
+	if (verify_mixed_controllers(params.devlist,  &controller_type) != MDADM_STATUS_SUCCESS)
+		status = MDADM_STATUS_ERROR;
+
+	if (verify_encryption(params.devlist, controller_type) != MDADM_STATUS_SUCCESS)
+		status = MDADM_STATUS_ERROR;
+
+	status = status || pfc_vroc_graid_verify_raid_shape(&params);
+
+	free_devlist(params.devlist);
+
+	return status;
 }

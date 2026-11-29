@@ -43,4 +43,14 @@ mdadm_status_t pfc_vroc_graid_verify_featureset(struct supertype *st, struct mdd
  */
 mdadm_status_t pfc_vroc_graid_verify_raid_shape(const struct pfc_raid_params *params);
 
+/**
+ * pfc_vroc_graid_verify_md_device - Verify if the specified MD device is compatible with
+ *				     VROC Graid firmware.
+ *
+ * @md_device: Name of the MD device.
+ *
+ * Returns MDADM_STATUS_SUCCESS if the MD device is compatible, MDADM_STATUS_ERROR otherwise.
+ */
+mdadm_status_t pfc_vroc_graid_verify_md_device(const char *md_device);
+
 #endif /* PFC_VROC_GRAID_H */
