@@ -9,7 +9,7 @@ do
        eval mdadm --zero-superblock \$dev$d
 done
 
-devices="/dev/loop[0-9] /dev/loop10 /dev/loop11 /dev/loop12"
+devices="$devlist12"
 
 # on failure print out few things before exit
 # uses testdsc and platform global variables
