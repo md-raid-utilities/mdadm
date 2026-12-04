@@ -57,6 +57,8 @@ skipfile="skiptests"
 skipcheckfile=$testdir/$skipfile
 checkscript=""
 loop=1
+loop_first_free=0
+loop_base=0
 prefix='[0-9][0-9]'
 
 # use loop devices by default if doesn't specify --dev
@@ -225,6 +227,7 @@ do_help() {
 		--skip-always-broken        Skip tests that are known to always fail
 		--skip-bigcase              Skip selected cases taking over 60 seconds
 		--dev=loop|lvm|ram|disk     Use loop devices (default), LVM, RAM or disk
+		--first-free-loop           Create loop devices starting from first free one
 		--disks=                    Provide a bunch of physical devices for test
 		--volgroup=name             LVM volume group for LVM test
 		setup                       Setup test environment and exit
@@ -373,6 +376,9 @@ parse_args() {
 				exit 1
 				;;
 			esac
+			;;
+		--first-free-loop )
+			loop_first_free=1
 			;;
 		--disks=* )
 			disks=(${disks[*]} ${i##*=})

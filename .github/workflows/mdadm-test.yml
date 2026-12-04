@@ -55,7 +55,7 @@ jobs:
         run: >-
           sudo timeout --signal=TERM --kill-after=30s
           ${{ github.event_name == 'pull_request' && '30m' || '300m' }}
-          ./test --skip-broken
+          ./test --skip-broken --first-free-loop
           --disable-integrity --disable-multipath --disable-linear
           --keep-going
           ${{ github.event_name == 'pull_request' && '--skip-bigcase' || '' }}
