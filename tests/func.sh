@@ -102,9 +102,10 @@ cleanup() {
 	$mdadm -Ssq 2> /dev/null
 	case $DEVTYPE in
 	loop )
+		set_loop_base
 		for ((d = 0; d < dev_count; d++))
 		do
-			losetup -d /dev/loop$d &> /dev/null
+			losetup -d /dev/loop$((loop_base + d)) &> /dev/null
 			rm -f /dev/disk/by-path/loop*
 		done
 	;;
@@ -173,11 +174,29 @@ check_env() {
 	fi
 }
 
+# With --first-free-loop, skip loop devices used by someone else. Stop on the first free one or on
+# the one left by previous test run. Test loop devices are loop$loop_base and following.
+set_loop_base() {
+	local loop_device
+
+	loop_base=0
+	[ "$loop_first_free" != "1" ] && return 0
+
+	while true
+	do
+		loop_device=/dev/loop$loop_base
+		losetup "$loop_device" > /dev/null 2>&1 || break
+		[ "$(losetup --noheadings --raw --output BACK-FILE "$loop_device")" == \
+		  "$targetdir/mdtest0" ] && break
+		loop_base=$((loop_base + 1))
+	done
+}
+
 # If loop devices are existing, try to reuse them first. Verify that they are correctly sized and
 # backed by mdadm test files. If they are no suitable - abort.
 #
 # If there are no loop devices, create them.
-# loop6 and loop7 intentionally share mdtest6 for multipath tests.
+# dev6 and dev7 intentionally share mdtest6 for multipath tests.
 setup_loop_devices() {
 	local actual_backing
 	local expected_size
@@ -190,11 +209,13 @@ setup_loop_devices() {
 
 	[ "$DEVTYPE" != "loop" ] && return 0
 
+	set_loop_base
+
 	for ((d = 0; d < dev_count; d++))
 	do
 		sz=$size
 		[ $d -gt 7 ] && sz=$ddfsize
-		loop_device=/dev/loop$d
+		loop_device=/dev/loop$((loop_base + d))
 		backing_file=$targetdir/mdtest$d
 		[ $d -eq 7 ] && backing_file=$targetdir/mdtest6
 		expected_size=$((sz * 1024))

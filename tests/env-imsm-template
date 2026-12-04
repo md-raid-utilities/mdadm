@@ -71,7 +71,7 @@ imsm_check() {
         if [ $err -gt 0 ]; then
             echo "$t_member failed check" >&2
             cat /proc/mdstat >&2
-            mdadm -E /dev/loop0 >&2
+            mdadm -E $dev0 >&2
             exit 1
         fi
         ;;
