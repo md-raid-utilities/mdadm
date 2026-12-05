@@ -240,6 +240,8 @@ fi
 # firstly, clean out really old state files
 mkdir -p /var/lib/mdcheck
 find /var/lib/mdcheck -name "MD_UUID*" -type f -mtime +180 -exec rm {} \;
+# Also remove any temp files left over.
+find /var/lib/mdcheck/ -name ".md-check*" -type f -delete
 
 # if we are using a duration, check for originally-specified endtime
 if [ -n "$endtime" ] && [ -f "$endtime_file" ]
