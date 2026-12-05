@@ -73,7 +73,9 @@ array, it creates a file /var/lib/mdcheck/Checked_<UUID>.
 
 If --duration <time-offset> is specified, checking will stop at the specified
 time, and mdcheck will exit. The <time-offset> can be any value understood by
-"date --date", but is generally a relative time, such as "10 hours".
+"date --date", but is generally a relative time, such as "10 hours". If mdcheck
+finds any array checks already running, mdcheck will start monitoring those
+checks, then stop them at the specified time as well.
 
 Note that the specified duration will be ignored if a previously-interrupted
 run would have finished within the specified duration. This allows mdcheck to
@@ -267,7 +269,8 @@ fi
 for sync_act in /sys/block/*/md/sync_action
 do
 	[ -e "$sync_act" ] || continue
-	if [ "`cat $sync_act`" != 'idle' ]
+	current_action=$(cat "$sync_act")
+	if [ "$current_action" != 'idle' ] && [ "$current_action" != 'check' ]
 	then # This array is busy
 		continue
 	fi
@@ -306,10 +309,14 @@ do
 	eval MD_${cnt}_fl=\$fl
 	eval MD_${cnt}_sys=\$sys
 	eval MD_${cnt}_dev=\$dev
-	echo $start > $fl
-	echo $start > $sys/md/sync_min
-	echo check > $sys/md/sync_action
-	log checking $dev from $start
+	if [ "$current_action" = "check" ] ; then
+		log "monitoring already-running check on $dev"
+	else
+		echo "$start" > "$fl"
+		echo "$start" > "$sys/md/sync_min"
+		echo check > "$sys/md/sync_action"
+		log "checking $dev from $start"
+	fi
 done
 
 if [ -z "$endtime" ]
