@@ -19,30 +19,7 @@
 # This script should be run periodically to automatically
 # perform a 'check' on any md arrays.
 #
-# It supports a 'time budget' such that any incomplete 'check'
-# will be checkpointed when that time has expired.
-# A subsequent invocation will allow the 'check' to continue.
-#
-# Arrays are identified by UUID and the 'sync_completed' value is stored
-# in /var/lib/mdcheck/MD_UUID_$UUID. When the script has finished checking
-# an array, it creates a file /var/lib/mdcheck/Checked_$UUID.
-#
-# Modes are:
-#   --continue      Don't start new checks, only continue previously started
-#                   ones for which MD_UUID_$UUID already exists.
-#   --start         Like --continue, but also start new checks for arrays
-#                   for which the file Checked_$UUID does not exist.
-#   --restart:      Enable restarting checks that were previously finished
-#                   (remove all Checked_* files) and exit immediately.
-#                   This mode doesn't start any array checks.
-#
-# With none of these options given, a new check from 0 will be started on
-# all arrays, even those that hadn't finished before.
-#
-# Options are:
-#   --duration    This is passed to "date --date=$duration" to find out
-#		  when to finish
-
+# See the usage() function or "mdcheck --help" for details.
 
 # If the script is run from systemd, simply write to the journal on stderr.
 # Otherwise, use logger.
@@ -70,16 +47,30 @@ usage() {
     cat >&2 <<EOF
 Usage: mdcheck [mode] [options]
 
+Perform a 'check' on each md array.
+
 Mode:
-	--help		print this help
-	--continue	only continue previously started checks
-	--start		continue, and start check on arrays that have not been checked
-	--restart	re-enable checking previously finished arrays
-	<EMPTY>		start check from position 0 on all arrays
+	--help		Print this help.
+	--continue	Don't start new checks; only continue previously started
+			checks which have not yet finished.
+	--start		Like --continue, but also start new checks for arrays
+			which have not yet been checked.
+	--restart	Remove all state files and exit immediately. This
+			mode doesn't start any array checks, but does enable
+			restarting checks that were previously finished.
+	<EMPTY>		Start check from position 0 on all arrays.
 Options:
 	--duration <time-offset>
-			set the amount of time to run the checks for
-			(<time-offset> must be understood by "date --date")
+			Set the amount of time to run the checks for
+			(<time-offset> must be understood by "date --date").
+
+Arrays are identified by UUID, and the 'sync_completed' value is stored
+in /var/lib/mdcheck/MD_UUID_<UUID>. When mdcheck has finished checking an
+array, it creates a file /var/lib/mdcheck/Checked_<UUID>.
+
+If --duration <time-offset> is specified, checking will stop at the specified
+time, and mdcheck will exit. The <time-offset> can be any value understood by
+"date --date", but is generally a relative time, such as "10 hours".
 
 Note that the specified duration will be ignored if a previously-interrupted
 run would have finished within the specified duration. This allows mdcheck to
@@ -87,6 +78,13 @@ be restarted without extending the initial duration. To override this behavior,
 remove the file:
 $endtime_file
 The --restart option removes this file automatically.
+
+While checks are running, progress is monitored and stored in state files.
+If mdcheck exits, then a subsequent invocation via --continue or --start will
+resume any unfinished checks from the last location.
+
+If mdcheck is run from systemd, logs are written to the systemd journal;
+otherwise, logs are written to the syslog "daemon" facility.
 EOF
 
 }
