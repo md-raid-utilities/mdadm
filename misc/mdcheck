@@ -206,6 +206,23 @@ trap 'exit 129' 2 3
 trap 'exit 0' 15
 trap 'cleanup' 0
 
+# During installation, the BIN-DIR (without the '-') token gets replaced with
+# the target installation dir for the mdadm binary.
+# shellcheck disable=2050
+if [[ BINDIR =~ ^[B]INDIR$ ]] ; then
+	# The script is being run from the mdadm source directory. Find mdadm
+	# from the shell's PATH.
+	MDADM="$(which mdadm)" || :
+else
+	# The script has been installed.
+	MDADM=BINDIR/mdadm
+fi
+
+if ! [ -x "$MDADM" ] ; then
+	echo "cannot locate mdadm executable" >&2
+	exit 1
+fi
+
 # firstly, clean out really old state files
 mkdir -p /var/lib/mdcheck
 find /var/lib/mdcheck -name "MD_UUID*" -type f -mtime +180 -exec rm {} \;
@@ -255,7 +272,7 @@ do
 	MD_UUID=$(read_uuid_sysfs "$sys" "$metadata_version")
 	if [[ -z "$MD_UUID" ]] ; then
 		# fall back to mdadm
-		BINDIR/mdadm --detail --export "$dev" | grep '^MD_UUID=' > $tmp || continue
+		"$MDADM" --detail --export "$dev" | grep '^MD_UUID=' > $tmp || continue
 		source $tmp
 	fi
 	[[ "$MD_UUID" ]] || continue
