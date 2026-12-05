@@ -161,8 +161,6 @@ case $MODE in
 	    ;;
 esac
 
-# We need a temp file occasionally...
-tmp=/var/lib/mdcheck/.md-check-$$
 cnt=0
 
 cleanup() {
@@ -186,7 +184,6 @@ cleanup() {
 	cat $sys/md/sync_min > $fl
 	log pause checking $dev at `cat $fl`
     done
-    rm -f "$tmp"
 }
 
 # Read the UUID of an array at the given sysfs path. Print the UUID when
@@ -240,7 +237,7 @@ fi
 # firstly, clean out really old state files
 mkdir -p /var/lib/mdcheck
 find /var/lib/mdcheck -name "MD_UUID*" -type f -mtime +180 -exec rm {} \;
-# Also remove any temp files left over.
+# Also remove any temp files left over from previous mdcheck versions.
 find /var/lib/mdcheck/ -name ".md-check*" -type f -delete
 
 # if we are using a duration, check for originally-specified endtime
@@ -288,8 +285,7 @@ do
 	MD_UUID=$(read_uuid_sysfs "$sys" "$metadata_version")
 	if [[ -z "$MD_UUID" ]] ; then
 		# fall back to mdadm
-		"$MDADM" --detail --export "$dev" | grep '^MD_UUID=' > $tmp || continue
-		source $tmp
+		MD_UUID=$("$MDADM" --detail --export "$dev" | grep '^MD_UUID=' | cut -d= -f2-)
 	fi
 	[[ "$MD_UUID" ]] || continue
 
