@@ -215,6 +215,23 @@ read_uuid_sysfs() {
 	printf "%s\n" "$uuid"
 }
 
+# Replace a file with a new one, with (potentially) changed contents. Make the
+# change in a way that should be resistant to leaving incomplete data in the
+# case of write failure, SIGKILL, or a system crash.
+# The first argument is the target path; subsequent arguments are passed to
+# printf.
+replace_file() {
+	local path=$1
+	shift
+	local tmp=$path.tmp
+	# shellcheck disable=2059
+	if printf "$@" > "$tmp" && sync "$tmp" && mv "$tmp" "$path" ; then
+		return 0
+	fi
+	log "WARNING: failed to replace $path"
+	return 1
+}
+
 trap 'exit 129' 2 3
 trap 'exit 0' 15
 trap 'cleanup' 0
@@ -239,6 +256,8 @@ fi
 # firstly, clean out really old state files
 mkdir -p /var/lib/mdcheck
 find /var/lib/mdcheck -name "MD_UUID*" -type f -mtime +180 -exec rm {} \;
+# Remove any temp files left over due to crash.
+find /var/lib/mdcheck -name "*.tmp" -type f -delete
 # Also remove any temp files left over from previous mdcheck versions.
 find /var/lib/mdcheck/ -name ".md-check*" -type f -delete
 
@@ -312,7 +331,7 @@ do
 	if [ "$current_action" = "check" ] ; then
 		log "monitoring already-running check on $dev"
 	else
-		echo "$start" > "$fl"
+		replace_file "$fl" "%s\n" "$start"
 		echo "$start" > "$sys/md/sync_min"
 		echo check > "$sys/md/sync_action"
 		log "checking $dev from $start"
@@ -344,12 +363,16 @@ do
 		then
 			log finished checking $dev
 			eval MD_${i}_fl=
-			rm -f "$fl"
-			touch "${fl/MD_UUID_/Checked_}"
-			continue;
+			checked="${fl/MD_UUID_/Checked_}"
+			if touch "$checked" && sync "$(dirname "$checked")" ; then
+				rm -f "$fl"
+			else
+				log "WARNING: failed to create file: $checked"
+			fi
+			continue
 		fi
 		read a rest < $sys/md/sync_completed
-		echo $a > $fl
+		replace_file "$fl" "%s\n" "$a"
 		any=yes
 	done
 	# mdcheck_continue.timer is started by mdcheck_start.timer.
