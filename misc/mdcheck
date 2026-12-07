@@ -21,14 +21,13 @@
 #
 # See the usage() function or "mdcheck --help" for details.
 
-# If the script is run from systemd, simply write to the journal on stderr.
-# Otherwise, use logger.
+# Log according to the specified log type.
 log() {
-    if [[ "$INVOCATION_ID" ]]; then
-	    echo "$@" >&2
-    else
-	    logger -p daemon.info "mdcheck: $*"
-    fi
+	case "$log_type" in
+		stderr ) printf "%s\n" "$*";;
+		syslog ) logger -p daemon.info "mdcheck: $*";;
+		* ) echo "invalid log_type: $log_type"; exit 1;;
+	esac
 }
 
 # get device name from sysfs
@@ -63,6 +62,10 @@ Options:
 	--duration <time-offset>
 			Set the amount of time to run the checks for
 			(<time-offset> must be understood by "date --date").
+	--log-type stderr|syslog
+			Specify how messages should be logged. By default,
+			stderr is used when running under systemd, and syslog
+			is used otherwise.
 
 Arrays are identified by UUID, and the 'sync_completed' value is stored
 in /var/lib/mdcheck/MD_UUID_<UUID>. When mdcheck has finished checking an
@@ -100,7 +103,7 @@ set_mode() {
 }
 
 endtime_file=/var/lib/mdcheck/endtime
-args=$(getopt -o "" -l help,continue,start,restart,duration: -n mdcheck -- "$@")
+args=$(getopt -o "" -l help,continue,start,restart,duration:,log-type: -n mdcheck -- "$@")
 rv=$?
 if [ $rv -ne 0 ]; then
 	usage
@@ -108,6 +111,14 @@ if [ $rv -ne 0 ]; then
 fi
 
 eval set -- $args
+
+# If the script is run from systemd, default to writing to the journal on
+# stderr. Otherwise, use syslog.
+if [[ "$INVOCATION_ID" ]]; then
+	log_type=stderr
+else
+	log_type=syslog
+fi
 
 MODE=
 endtime=
@@ -124,6 +135,9 @@ do
 	--duration )
 		shift; dur=$1
 		endtime=$(date --date "$dur" "+%s")
+		;;
+	--log-type )
+		shift; log_type=$1
 		;;
     esac
     shift
