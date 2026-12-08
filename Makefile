@@ -247,29 +247,29 @@ msg.o: msg.c msg.h
 raid6check : raid6check.o mdadm.h $(CHECK_OBJS)
 	$(CC) $(CXFLAGS) $(LDFLAGS) -o raid6check raid6check.o $(CHECK_OBJS) -lrt
 
-mdadm.8 : mdadm.8.in
+man/mdadm.8 : man/mdadm.8.in
 	sed -e 's/{DEFAULT_METADATA}/$(DEFAULT_METADATA)/g' \
 	-e 's,{MAP_PATH},$(MAP_PATH),g' -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  mdadm.8.in > mdadm.8
+	-e 's,{CONFFILE2},$(CONFFILE2),g'  man/mdadm.8.in > man/mdadm.8
 
-mdadm.conf.5 : mdadm.conf.5.in
+man/mdadm.conf.5 : man/mdadm.conf.5.in
 	sed -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  mdadm.conf.5.in > mdadm.conf.5
+	-e 's,{CONFFILE2},$(CONFFILE2),g'  man/mdadm.conf.5.in > man/mdadm.conf.5
 
-mdadm.man : mdadm.8
-	man -l mdadm.8 > mdadm.man
+mdadm.man : man/mdadm.8
+	man -l man/mdadm.8 > mdadm.man
 
-mdmon.man : mdmon.8
-	man -l mdmon.8 > mdmon.man
+mdmon.man : man/mdmon.8
+	man -l man/mdmon.8 > mdmon.man
 
-md.man : md.4
-	man -l md.4 > md.man
+md.man : man/md.4
+	man -l man/md.4 > md.man
 
-mdadm.conf.man : mdadm.conf.5
-	man -l mdadm.conf.5 > mdadm.conf.man
+mdadm.conf.man : man/mdadm.conf.5
+	man -l man/mdadm.conf.5 > mdadm.conf.man
 
-raid6check.man : raid6check.8
-	man -l raid6check.8 > raid6check.man
+raid6check.man : man/raid6check.8
+	man -l man/raid6check.8 > raid6check.man
 
 $(OBJS) : $(INCL) mdmon.h
 $(MON_OBJS) : $(INCL) mdmon.h
@@ -279,11 +279,11 @@ sha1.o : sha1.c sha1.h md5.h
 
 install : install-bin install-man install-udev
 
-install-man: mdadm.8 md.4 mdadm.conf.5 mdmon.8
-	$(INSTALL) -D -m 644 mdadm.8 $(DESTDIR)$(MAN8DIR)/mdadm.8
-	$(INSTALL) -D -m 644 mdmon.8 $(DESTDIR)$(MAN8DIR)/mdmon.8
-	$(INSTALL) -D -m 644 md.4 $(DESTDIR)$(MAN4DIR)/md.4
-	$(INSTALL) -D -m 644 mdadm.conf.5 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
+install-man: man/mdadm.8 man/md.4 man/mdadm.conf.5 man/mdmon.8
+	$(INSTALL) -D -m 644 man/mdadm.8 $(DESTDIR)$(MAN8DIR)/mdadm.8
+	$(INSTALL) -D -m 644 man/mdmon.8 $(DESTDIR)$(MAN8DIR)/mdmon.8
+	$(INSTALL) -D -m 644 man/md.4 $(DESTDIR)$(MAN4DIR)/md.4
+	$(INSTALL) -D -m 644 man/mdadm.conf.5 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
 
 install-udev:
 	$(MAKE) -C udev install BINDIR="$(BINDIR)" DESTDIR="$(DESTDIR)" \
@@ -343,7 +343,7 @@ clean :
 	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core *.man \
 	*.orig *.porig *.rej *.alt merge_file_* \
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
-	raid6check raid6check.o mdmon mdadm.8
+	raid6check raid6check.o mdmon man/mdadm.8
 	rm -rf cov-int
 	$(MAKE) -C udev clean
 
