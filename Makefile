@@ -195,7 +195,7 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 
 MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 
-UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
+GEN_UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
 		69-md-clustered-confirm-device.rules
 GEN_SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.service \
 		mdadm-grow-continue@.service mdcheck_start.service \
@@ -209,18 +209,17 @@ MANPAGES = $(GEN_MANPAGES) md.4 mdmon.8
 MANPAGES4 = $(filter %.4,$(MANPAGES))
 MANPAGES5 = $(filter %.5,$(MANPAGES))
 MANPAGES8 = $(filter %.8,$(MANPAGES))
-GENERATED = $(GEN_MANPAGES:%=man/%) $(GEN_SYSTEMD_UNITS:%=systemd/%) \
+GENERATED = $(GEN_MANPAGES:%=man/%) $(GEN_SYSTEMD_UNITS:%=systemd/%) $(GEN_UDEV_RULES:%=udev/%) \
 		systemd/mdadm.shutdown misc/mdcheck misc/mdadm-testsuite
 
 .PHONY: all man check_rundir everything everything-test \
 	install install-static install-man install-udev install-systemd install-bin install-testsuite \
 	uninstall uninstall-udev test clean dist testdist udev-rules
 
-all : mdadm mdmon udev-rules $(GENERATED)
+all : mdadm mdmon $(GENERATED)
 man : mdadm.man md.man mdadm.conf.man mdmon.man raid6check.man
 
-udev-rules:
-	$(MAKE) -C udev all
+udev-rules: $(GEN_UDEV_RULES:%=udev/%)
 
 check_rundir:
 	@if [ ! -d "$(dir $(RUN_DIR))" -a  "$(CHECK_RUN_DIR)" = 1 ]; then \
@@ -272,6 +271,9 @@ systemd/mdadm.shutdown : systemd/mdadm.shutdown.in
 	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 	chmod +x $@
 
+udev/%.rules : udev/%.rules.in
+	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
+
 misc/mdcheck : misc/mdcheck.in
 	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 	chmod +x $@
@@ -308,9 +310,8 @@ install-man: $(MANPAGES:%=man/%)
 	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN5DIR) $(MANPAGES5:%=man/%)
 	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN8DIR) $(MANPAGES8:%=man/%)
 
-install-udev:
-	$(MAKE) -C udev install BINDIR="$(BINDIR)" DESTDIR="$(DESTDIR)" \
-		UDEVDIR="$(UDEVDIR)" INSTALL="$(INSTALL)"
+install-udev: $(GEN_UDEV_RULES:%=udev/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(UDEVDIR)/rules.d $(GEN_UDEV_RULES:%=udev/%)
 
 install-systemd: $(GEN_SYSTEMD_UNITS:%=systemd/%) $(SYSTEMD_TIMERS:%=systemd/%) systemd/mdadm.shutdown misc/mdcheck
 	$(INSTALL) -D -m 644 -t $(DESTDIR)$(SYSTEMD_DIR) $(SYSTEMD_UNITS:%=systemd/%)
@@ -347,7 +348,7 @@ uninstall: uninstall-udev
 	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
 
 uninstall-udev:
-	$(MAKE) -C udev uninstall DESTDIR="$(DESTDIR)" UDEVDIR="$(UDEVDIR)"
+	rm -f $(GEN_UDEV_RULES:%=$(DESTDIR)$(UDEVDIR)/rules.d/%)
 
 test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"
@@ -358,7 +359,6 @@ clean :
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
 	raid6check raid6check.o $(GENERATED)
 	rm -rf cov-int
-	$(MAKE) -C udev clean
 
 dist : clean
 	./makedist
