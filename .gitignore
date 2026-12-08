@@ -2,8 +2,8 @@
 /*.man
 /*-stamp
 /mdadm
-/mdadm.8
-/mdadm.conf.5
+/man/mdadm.8
+/man/mdadm.conf.5
 /mdadm.udeb
 /mdassemble
 /mdmon
