@@ -213,14 +213,36 @@ MANPAGES8 = $(filter %.8,$(MANPAGES))
 GENERATED = $(GEN_MANPAGES:%=man/%) $(GEN_SYSTEMD_UNITS:%=systemd/%) $(GEN_UDEV_RULES:%=udev/%) \
 		systemd/mdadm.shutdown misc/mdcheck misc/mdadm-testsuite
 
+# The values that sed substitutes are not files, so make has no timestamp
+# to compare them against and does not notice "make BINDIR=...". Record
+# each value in a stamp file of its own, rewritten only when the value
+# changes, and let a generated file depend on the stamps of the tokens
+# its template uses.
+SUBST_VARS = BINDIR MISCDIR CONFFILE CONFFILE2 MAP_PATH DEFAULT_METADATA \
+		TESTSDIR TESTSEXECDIR
+SUBST_STAMPS = $(SUBST_VARS:%=.subst-%)
+
 .PHONY: all man check_rundir everything everything-test \
 	install install-static install-man install-udev install-systemd install-bin install-testsuite \
-	uninstall uninstall-udev test clean dist testdist udev-rules
+	uninstall uninstall-udev test clean dist testdist udev-rules FORCE
 
 all : mdadm mdmon $(GENERATED)
 man : mdadm.man md.man mdadm.conf.man mdmon.man raid6check.man
 
 udev-rules: $(GEN_UDEV_RULES:%=udev/%)
+
+FORCE:
+
+.subst-%: FORCE
+	@echo '$($*)' | cmp -s - $@ 2>/dev/null || echo '$($*)' > $@
+
+man/mdadm.8 : .subst-DEFAULT_METADATA .subst-MAP_PATH .subst-CONFFILE .subst-CONFFILE2
+man/mdadm.conf.5 : .subst-CONFFILE .subst-CONFFILE2
+$(GEN_SYSTEMD_UNITS:%=systemd/%) : .subst-BINDIR .subst-MISCDIR
+$(GEN_UDEV_RULES:%=udev/%) : .subst-BINDIR
+systemd/mdadm.shutdown : .subst-BINDIR
+misc/mdcheck : .subst-BINDIR
+misc/mdadm-testsuite : .subst-TESTSDIR .subst-TESTSEXECDIR
 
 check_rundir:
 	@if [ ! -d "$(dir $(RUN_DIR))" -a  "$(CHECK_RUN_DIR)" = 1 ]; then \
@@ -358,7 +380,7 @@ clean :
 	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core *.man \
 	*.orig *.porig *.rej *.alt merge_file_* \
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
-	raid6check raid6check.o $(GENERATED)
+	raid6check raid6check.o $(GENERATED) $(SUBST_STAMPS)
 	rm -rf cov-int
 
 dist : clean
