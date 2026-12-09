@@ -195,8 +195,9 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 
 MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 
-GEN_UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
+GEN_UDEV_RULES = 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
 		69-md-clustered-confirm-device.rules
+UDEV_RULES = 01-md-raid-creating.rules $(GEN_UDEV_RULES)
 GEN_SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.service \
 		mdadm-grow-continue@.service mdcheck_start.service \
 		mdcheck_continue.service mdmonitor-oneshot.service
@@ -311,7 +312,7 @@ install-man: $(MANPAGES:%=man/%)
 	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN8DIR) $(MANPAGES8:%=man/%)
 
 install-udev: $(GEN_UDEV_RULES:%=udev/%)
-	$(INSTALL) -D -m 644 -t $(DESTDIR)$(UDEVDIR)/rules.d $(GEN_UDEV_RULES:%=udev/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(UDEVDIR)/rules.d $(UDEV_RULES:%=udev/%)
 
 install-systemd: $(GEN_SYSTEMD_UNITS:%=systemd/%) $(SYSTEMD_TIMERS:%=systemd/%) systemd/mdadm.shutdown misc/mdcheck
 	$(INSTALL) -D -m 644 -t $(DESTDIR)$(SYSTEMD_DIR) $(SYSTEMD_UNITS:%=systemd/%)
@@ -348,7 +349,7 @@ uninstall: uninstall-udev
 	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
 
 uninstall-udev:
-	rm -f $(GEN_UDEV_RULES:%=$(DESTDIR)$(UDEVDIR)/rules.d/%)
+	rm -f $(UDEV_RULES:%=$(DESTDIR)$(UDEVDIR)/rules.d/%)
 
 test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"

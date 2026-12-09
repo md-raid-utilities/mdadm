@@ -14,7 +14,6 @@
 /systemd/mdmon@.service
 /systemd/mdmonitor-oneshot.service
 /systemd/mdmonitor.service
-/udev/01-md-raid-creating.rules
 /udev/63-md-raid-arrays.rules
 /udev/64-md-raid-assembly.rules
 /udev/69-md-clustered-confirm-device.rules
