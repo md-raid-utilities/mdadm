@@ -203,6 +203,11 @@ SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.timer \
 		mdcheck_continue.timer mdcheck_continue.service \
 		mdmonitor-oneshot.timer mdmonitor-oneshot.service
 
+MANPAGES = mdadm.8 mdadm.conf.5 md.4 mdmon.8
+MANPAGES4 = $(filter %.4,$(MANPAGES))
+MANPAGES5 = $(filter %.5,$(MANPAGES))
+MANPAGES8 = $(filter %.8,$(MANPAGES))
+
 .PHONY: all man check_rundir everything everything-test \
 	install install-static install-man install-udev install-systemd install-bin install-testsuite \
 	uninstall uninstall-udev test clean dist testdist udev-rules
@@ -279,11 +284,10 @@ sha1.o : sha1.c sha1.h md5.h
 
 install : install-bin install-man install-udev
 
-install-man: man/mdadm.8 man/md.4 man/mdadm.conf.5 man/mdmon.8
-	$(INSTALL) -D -m 644 man/mdadm.8 $(DESTDIR)$(MAN8DIR)/mdadm.8
-	$(INSTALL) -D -m 644 man/mdmon.8 $(DESTDIR)$(MAN8DIR)/mdmon.8
-	$(INSTALL) -D -m 644 man/md.4 $(DESTDIR)$(MAN4DIR)/md.4
-	$(INSTALL) -D -m 644 man/mdadm.conf.5 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
+install-man: $(MANPAGES:%=man/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN4DIR) $(MANPAGES4:%=man/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN5DIR) $(MANPAGES5:%=man/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN8DIR) $(MANPAGES8:%=man/%)
 
 install-udev:
 	$(MAKE) -C udev install BINDIR="$(BINDIR)" DESTDIR="$(DESTDIR)" \
@@ -328,7 +332,9 @@ install-testsuite: swap_super raid6check $(TESTFILES_DEST)
 
 uninstall: uninstall-udev
 	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
-	rm -f $(DESTDIR)$(MAN8DIR)/mdadm.8 $(DESTDIR)$(MAN8DIR)/mdmon.8 $(DESTDIR)$(MAN4DIR)/md.4 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
+	rm -f $(MANPAGES4:%=$(DESTDIR)$(MAN4DIR)/%)
+	rm -f $(MANPAGES5:%=$(DESTDIR)$(MAN5DIR)/%)
+	rm -f $(MANPAGES8:%=$(DESTDIR)$(MAN8DIR)/%)
 	rm -f $(SYSTEMD_UNITS:%=$(DESTDIR)$(SYSTEMD_DIR)/%)
 	rm -f $(DESTDIR)$(SYSTEMD_DIR)-shutdown/mdadm.shutdown
 	rm -f $(DESTDIR)$(MISCDIR)/mdcheck
