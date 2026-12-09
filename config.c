@@ -302,9 +302,40 @@ inline void ident_init(struct mddev_ident *ident)
 }
 
 /**
+ * ident_sanitize_name() - verify name, correct it if allowed.
+ * @name: name to verify, might be modified.
+ * @prop_name: the name of the property it is validated against, used for logging.
+ * @cmdline: context dependent actions, see below.
+ *
+ * @name must not be empty or longer than %MD_NAME_MAX.
+ *
+ * Characters are verified by is_md_name_allowed(). If @cmdline is set, @name with not allowed
+ * character is rejected. Otherwise, such characters are replaced by '_'.
+ *
+ * Return: %MDADM_STATUS_SUCCESS or %MDADM_STATUS_ERROR.
+ */
+static mdadm_status_t ident_sanitize_name(char *name, const char *prop_name, const bool cmdline)
+{
+	if (!cmdline) {
+		/* Existing config entry must work, correct it instead of rejecting */
+		sanitize_md_name(name);
+	} else if (!is_md_name_allowed(name)) {
+		ident_log(prop_name, name, "Not allowed character used", cmdline);
+		return MDADM_STATUS_ERROR;
+	}
+
+	if (!is_string_lq(name, MD_NAME_MAX + 1)) {
+		ident_log(prop_name, name, "Too long or empty", cmdline);
+		return MDADM_STATUS_ERROR;
+	}
+
+	return MDADM_STATUS_SUCCESS;
+}
+
+/**
  * _ident_set_devname() - verify devname and set it in &mddev_ident.
  * @ident: pointer to &mddev_ident.
- * @devname: devname to be set.
+ * @devname: devname to be set, might be modified if @cmdline is not set.
  * @cmdline: context dependent actions. If set, ignore keyword is not allowed.
  *
  * @devname can have following forms:
@@ -319,7 +350,7 @@ inline void ident_init(struct mddev_ident *ident)
  *
  * Return: %MDADM_STATUS_SUCCESS or %MDADM_STATUS_ERROR.
  */
-mdadm_status_t _ident_set_devname(struct mddev_ident *ident, const char *devname,
+mdadm_status_t _ident_set_devname(struct mddev_ident *ident, char *devname,
 				  const bool cmdline)
 {
 	assert(ident);
@@ -328,12 +359,7 @@ mdadm_status_t _ident_set_devname(struct mddev_ident *ident, const char *devname
 	static const char named_dev_pref[] = DEV_NUM_PREF "_";
 	static const int named_dev_pref_size = sizeof(named_dev_pref) - 1;
 	const char *prop_name = "devname";
-	const char *name;
-
-	if (ident->devname) {
-		ident_log(prop_name, devname, "Already defined", cmdline);
-		return MDADM_STATUS_ERROR;
-	}
+	char *name;
 
 	if (is_devname_ignore(devname) == true) {
 		if (!cmdline)
@@ -354,12 +380,15 @@ mdadm_status_t _ident_set_devname(struct mddev_ident *ident, const char *devname
 	else
 		name = devname;
 
-	if (!is_string_lq(name, MD_NAME_MAX + 1)) {
-		ident_log(prop_name, name, "Too long or empty", cmdline);
+	if (ident_sanitize_name(name, prop_name, cmdline) != MDADM_STATUS_SUCCESS)
+		return MDADM_STATUS_ERROR;
+
+pass:
+	if (ident->devname) {
+		ident_log(prop_name, devname, "Already defined", cmdline);
 		return MDADM_STATUS_ERROR;
 	}
 
-pass:
 	ident->devname = xstrdup(devname);
 	return MDADM_STATUS_SUCCESS;
 }
@@ -374,7 +403,7 @@ pass:
  *
  * Return: %MDADM_STATUS_SUCCESS or %MDADM_STATUS_ERROR.
  */
-mdadm_status_t ident_set_name(struct mddev_ident *ident, const char *name)
+mdadm_status_t ident_set_name(struct mddev_ident *ident, char *name)
 {
 	assert(name);
 	assert(ident);
@@ -386,10 +415,8 @@ mdadm_status_t ident_set_name(struct mddev_ident *ident, const char *name)
 		return MDADM_STATUS_ERROR;
 	}
 
-	if (!is_string_lq(name, MD_NAME_MAX + 1)) {
-		ident_log(prop_name, name, "Too long or empty", true);
+	if (ident_sanitize_name(name, prop_name, true) != MDADM_STATUS_SUCCESS)
 		return MDADM_STATUS_ERROR;
-	}
 
 	snprintf(ident->name, MD_NAME_MAX + 1, "%s", name);
 	return MDADM_STATUS_SUCCESS;
@@ -398,7 +425,7 @@ mdadm_status_t ident_set_name(struct mddev_ident *ident, const char *name)
 /**
  * ident_set_devname()- exported, for cmdline.
  */
-mdadm_status_t ident_set_devname(struct mddev_ident *ident, const char *name)
+mdadm_status_t ident_set_devname(struct mddev_ident *ident, char *name)
 {
 	return _ident_set_devname(ident, name, true);
 }

@@ -463,6 +463,61 @@ bool is_name_posix_compatible(const char * const name)
 	return true;
 }
 
+/**
+ * is_allowed_in_md_name() - Check if character is allowed in array name.
+ * @c: character to check.
+ *
+ * The only place to define excluded characters. Control characters are excluded because the name is
+ * printed in line oriented outputs, parsed by other utilities.
+ *
+ * Return: %true if allowed, %false otherwise.
+ */
+static bool is_allowed_in_md_name(char c)
+{
+	return !iscntrl((unsigned char)c);
+}
+
+/**
+ * is_md_name_allowed() - Check if all characters are allowed in array name.
+ * @name: NULL terminated name to check.
+ *
+ * Return: %true if all characters are allowed, %false otherwise.
+ */
+bool is_md_name_allowed(const char *name)
+{
+	for (; *name != '\0'; name++)
+		if (!is_allowed_in_md_name(*name))
+			return false;
+	return true;
+}
+
+/**
+ * sanitize_md_name() - Replace characters not allowed in array name with '_'.
+ * @name: NULL terminated name to modify.
+ *
+ * Warn if @name has been corrected. Only the corrected form is printed, the original one cannot be
+ * trusted. Name is read many times by one command, so do not repeat the warning for the same name.
+ */
+void sanitize_md_name(char *name)
+{
+	static char last_warned[MD_NAME_MAX + 1];
+	bool corrected = false;
+	char *c;
+
+	for (c = name; *c != '\0'; c++)
+		if (!is_allowed_in_md_name(*c)) {
+			*c = '_';
+			corrected = true;
+		}
+
+	if (!corrected || strncmp(last_warned, name, MD_NAME_MAX) == 0)
+		return;
+
+	/* stdout might be parsed by other utilities, use stderr */
+	pr_err("Name contains not allowed characters, corrected to \"%s\".\n", name);
+	snprintf(last_warned, sizeof(last_warned), "%s", name);
+}
+
 int check_env(char *name)
 {
 	char *val = getenv(name);

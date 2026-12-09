@@ -1546,6 +1546,8 @@ extern int fstat_is_blkdev(int fd, char *devname, dev_t *rdev);
 extern int stat_is_blkdev(char *devname, dev_t *rdev);
 
 extern bool is_string_lq(const char * const str, size_t max_len);
+extern bool is_md_name_allowed(const char *name);
+extern void sanitize_md_name(char *name);
 extern bool is_dev_alive(char *path);
 extern int16_t le16_to_cpu_s(__le16 value);
 extern int32_t le32_to_cpu_s(__le32 value);
@@ -1565,8 +1567,8 @@ extern void manage_fork_fds(int close_all);
 extern mdadm_status_t continue_via_systemd(char *devnm, char *service_name, char *prefix);
 
 extern void ident_init(struct mddev_ident *ident);
-extern mdadm_status_t ident_set_devname(struct mddev_ident *ident, const char *devname);
-extern mdadm_status_t ident_set_name(struct mddev_ident *ident, const char *name);
+extern mdadm_status_t ident_set_devname(struct mddev_ident *ident, char *devname);
+extern mdadm_status_t ident_set_name(struct mddev_ident *ident, char *name);
 
 extern int parse_auto(char *str, char *msg, int config);
 extern struct mddev_ident *conf_get_ident(char *dev);

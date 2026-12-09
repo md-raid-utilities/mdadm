@@ -1033,6 +1033,10 @@ static bool is_devname_numbered(const char *devname, const char *pref, const int
 	if (strncmp(devname, pref, pref_len) != 0)
 		return false;
 
+	/* parse_num() accepts leading whitespace and sign */
+	if (!isdigit(devname[pref_len]))
+		return false;
+
 	if (parse_num(&val, devname + pref_len) != 0)
 		return false;
 
