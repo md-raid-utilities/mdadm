@@ -799,6 +799,9 @@ extern int restore_stripes(int *dest, unsigned long long *offsets,
 			   int source, unsigned long long read_offset,
 			   unsigned long long start, unsigned long long length,
 			   char *src_buf);
+
+extern __u32 crc32c_le(__u32 crc, unsigned char const *p, size_t len);
+
 extern bool sysfs_is_libata_allow_tpm_enabled(const int verbose);
 extern bool init_md_mod(void);
 
