@@ -193,6 +193,31 @@ inline void ident_init(struct mddev_ident *ident)
 }
 
 /**
+ * ident_check_name() - helper function to verify name.
+ * @name: name to check.
+ * @prop_name: the name of the property it is validated against, used for logging.
+ * @cmdline: context dependent actions.
+ *
+ * @name must not be empty, longer than %MD_NAME_MAX or contain control characters.
+ *
+ * Return: %MDADM_STATUS_SUCCESS or %MDADM_STATUS_ERROR.
+ */
+static mdadm_status_t ident_check_name(const char *name, const char *prop_name, const bool cmdline)
+{
+	if (!is_string_lq(name, MD_NAME_MAX + 1)) {
+		ident_log(prop_name, name, "Too long or empty", cmdline);
+		return MDADM_STATUS_ERROR;
+	}
+
+	if (str_has_cntrl(name, MD_NAME_MAX)) {
+		ident_log(prop_name, name, "Control characters are not allowed", cmdline);
+		return MDADM_STATUS_ERROR;
+	}
+
+	return MDADM_STATUS_SUCCESS;
+}
+
+/**
  * _ident_set_devname() - verify devname and set it in &mddev_ident.
  * @ident: pointer to &mddev_ident.
  * @devname: devname to be set.
@@ -245,10 +270,8 @@ mdadm_status_t _ident_set_devname(struct mddev_ident *ident, const char *devname
 	else
 		name = devname;
 
-	if (!is_string_lq(name, MD_NAME_MAX + 1)) {
-		ident_log(prop_name, name, "Too long or empty", cmdline);
+	if (ident_check_name(name, prop_name, cmdline) != MDADM_STATUS_SUCCESS)
 		return MDADM_STATUS_ERROR;
-	}
 
 pass:
 	ident->devname = xstrdup(devname);
@@ -277,10 +300,8 @@ mdadm_status_t ident_set_name(struct mddev_ident *ident, const char *name)
 		return MDADM_STATUS_ERROR;
 	}
 
-	if (!is_string_lq(name, MD_NAME_MAX + 1)) {
-		ident_log(prop_name, name, "Too long or empty", true);
+	if (ident_check_name(name, prop_name, true) != MDADM_STATUS_SUCCESS)
 		return MDADM_STATUS_ERROR;
-	}
 
 	snprintf(ident->name, MD_NAME_MAX + 1, "%s", name);
 	return MDADM_STATUS_SUCCESS;
