@@ -502,18 +502,23 @@ static void brief_examine_super1(struct supertype *st, int verbose)
 	int i;
 	unsigned long long sb_offset;
 	char *nm;
+	char name[sizeof(sb->set_name) + 1];
 	char *c = map_num(pers, __le32_to_cpu(sb->level));
 
-	nm = strchr(sb->set_name, ':');
+	/* set_name is not NULL terminated if all bytes are used */
+	memcpy(name, sb->set_name, sizeof(sb->set_name));
+	name[sizeof(sb->set_name)] = '\0';
+
+	nm = strchr(name, ':');
 	if (nm)
 		nm++;
-	else if (sb->set_name[0])
-		nm = sb->set_name;
+	else if (name[0])
+		nm = name;
 	else
 		nm = NULL;
 
 	printf("ARRAY ");
-	if (nm) {
+	if (nm && !str_has_cntrl(name, sizeof(name))) {
 		printf(DEV_MD_DIR "%s", nm);
 		putchar(' ');
 	}
@@ -541,18 +546,14 @@ static void export_examine_super1(struct supertype *st)
 {
 	struct mdp_superblock_1 *sb = st->sb;
 	int i;
-	int len = 32;
+	int len;
 	int layout;
 	char *c = map_num(pers, __le32_to_cpu(sb->level));
 
 	printf("MD_LEVEL=%s\n", c ? c : "unknown");
 	printf("MD_DEVICES=%d\n", __le32_to_cpu(sb->raid_disks));
-	for (i = 0; i < 32; i++)
-		if (sb->set_name[i] == '\n' || sb->set_name[i] == '\0') {
-			len = i;
-			break;
-		}
-	if (len)
+	len = strnlen(sb->set_name, sizeof(sb->set_name));
+	if (len && !str_has_cntrl(sb->set_name, len))
 		printf("MD_NAME=%.*s\n", len, sb->set_name);
 	if (__le32_to_cpu(sb->level) > 0) {
 		int ddsks = 0, ddsks_denom = 1;
@@ -774,15 +775,10 @@ static void brief_detail_super1(struct supertype *st, char *subarray)
 static void export_detail_super1(struct supertype *st)
 {
 	struct mdp_superblock_1 *sb = st->sb;
-	int i;
-	int len = 32;
+	int len;
 
-	for (i = 0; i < 32; i++)
-		if (sb->set_name[i] == '\n' || sb->set_name[i] == '\0') {
-			len = i;
-			break;
-		}
-	if (len)
+	len = strnlen(sb->set_name, sizeof(sb->set_name));
+	if (len && !str_has_cntrl(sb->set_name, len))
 		printf("MD_NAME=%.*s\n", len, sb->set_name);
 }
 

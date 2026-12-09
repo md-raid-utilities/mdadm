@@ -232,6 +232,12 @@ int create_mddev(char *dev, char *name, int trustworthy,
 		int conflict = 1;
 		int unum = 0;
 		int cnlen;
+
+		if (str_has_cntrl(name, strlen(name))) {
+			pr_err("Array name contains control characters, it cannot be used.\n");
+			return -1;
+		}
+
 		strncpy(cname, name, 200);
 		cname[200] = 0;
 		for (cp = cname; *cp ; cp++)

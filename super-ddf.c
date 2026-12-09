@@ -1869,6 +1869,8 @@ static void brief_examine_subarrays_ddf(struct supertype *st, int verbose)
 		uuid_from_super_ddf(st, info.uuid);
 		fname_from_uuid(&info, nbuf1);
 		_ddf_array_name(namebuf, ddf, i);
+		if (str_has_cntrl(namebuf, sizeof(namebuf)))
+			namebuf[0] = '\0';
 		printf("ARRAY%s%s container=%s member=%d UUID=%s\n",
 		       namebuf[0] == '\0' ? "" : " " DEV_MD_DIR, namebuf,
 		       nbuf+5, i, nbuf1+5);
