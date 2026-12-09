@@ -204,7 +204,7 @@ SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.timer \
 		mdmonitor-oneshot.timer mdmonitor-oneshot.service
 
 .PHONY: all man check_rundir everything everything-test \
-	install install-static install-man install-udev install-systemd install-bin \
+	install install-static install-man install-udev install-systemd install-bin install-testsuite \
 	uninstall uninstall-udev test clean dist testdist udev-rules
 
 all : mdadm mdmon udev-rules
@@ -310,12 +310,14 @@ install-bin: mdadm mdmon
 	$(INSTALL) -D $(STRIP) -m 755 mdadm $(DESTDIR)$(BINDIR)/mdadm
 	$(INSTALL) -D $(STRIP) -m 755 mdmon $(DESTDIR)$(BINDIR)/mdmon
 
-install-testsuite: swap_super raid6check
+TESTFILES = $(shell find tests -type f | sort)
+TESTFILES_DEST = $(TESTFILES:%=$(DESTDIR)$(TESTSDIR)/%)
+
+$(DESTDIR)$(TESTSDIR)/% : %
+	$(INSTALL) -D -m 644 $< $@
+
+install-testsuite: swap_super raid6check $(TESTFILES_DEST)
 	$(INSTALL) -d $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
-	@for file in $$(find tests -type f | sort); do \
-	   $(ECHO) $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	   $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	done
 	$(INSTALL) -D -m 755 test $(DESTDIR)$(TESTSDIR)/test
 	$(INSTALL) -D -m 755 swap_super $(DESTDIR)$(TESTSEXECDIR)/swap_super
 	$(INSTALL) -D -m 755 raid6check $(DESTDIR)$(TESTSEXECDIR)/raid6check
