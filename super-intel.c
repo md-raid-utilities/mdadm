@@ -6512,8 +6512,6 @@ static int mgmt_disk(struct supertype *st)
 	return 0;
 }
 
-__u32 crc32c_le(__u32 crc, unsigned char const *p, size_t len);
-
 static int write_ppl_header(unsigned long long ppl_sector, int fd, void *buf)
 {
 	struct ppl_header *ppl_hdr = buf;
