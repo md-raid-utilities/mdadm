@@ -800,6 +800,7 @@ extern int restore_stripes(int *dest, unsigned long long *offsets,
 			   unsigned long long start, unsigned long long length,
 			   char *src_buf);
 
+extern __u32 crc32_le(__u32 crc, unsigned char const *p, size_t len);
 extern __u32 crc32c_le(__u32 crc, unsigned char const *p, size_t len);
 
 extern bool sysfs_is_libata_allow_tpm_enabled(const int verbose);
