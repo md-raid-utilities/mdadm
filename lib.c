@@ -463,6 +463,23 @@ bool is_name_posix_compatible(const char * const name)
 	return true;
 }
 
+/**
+ * str_has_cntrl() - Check if string contains control characters.
+ * @str: string to check, NULL termination is not required.
+ * @max_len: number of bytes to check, checking stops earlier on NULL byte.
+ *
+ * Return: %true if control character is found, %false otherwise.
+ */
+bool str_has_cntrl(const char * const str, size_t max_len)
+{
+	size_t i;
+
+	for (i = 0; i < max_len && str[i] != '\0'; i++)
+		if (iscntrl((unsigned char)str[i]))
+			return true;
+	return false;
+}
+
 int check_env(char *name)
 {
 	char *val = getenv(name);

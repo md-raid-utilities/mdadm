@@ -2313,8 +2313,10 @@ static void brief_examine_subarrays_imsm(struct supertype *st, int verbose)
 		super->current_vol = i;
 		getinfo_super_imsm(st, &info, NULL);
 		fname_from_uuid(&info, nbuf1);
-		printf("ARRAY " DEV_MD_DIR "%.16s container=%s member=%d UUID=%s\n",
-		       dev->volume, nbuf + 5, i, nbuf1 + 5);
+		printf("ARRAY ");
+		if (!str_has_cntrl((char *)dev->volume, MAX_RAID_SERIAL_LEN))
+			printf(DEV_MD_DIR "%.16s ", dev->volume);
+		printf("container=%s member=%d UUID=%s\n", nbuf + 5, i, nbuf1 + 5);
 	}
 }
 
