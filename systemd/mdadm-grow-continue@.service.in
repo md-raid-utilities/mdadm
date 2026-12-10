@@ -11,7 +11,7 @@ DefaultDependencies=no
 Documentation=man:mdadm(8)
 
 [Service]
-ExecStart=BINDIR/mdadm --grow --continue /dev/%I
+ExecStart=@BINDIR@/mdadm --grow --continue /dev/%I
 StandardInput=null
 StandardOutput=null
 StandardError=null

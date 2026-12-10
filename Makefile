@@ -195,23 +195,54 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 
 MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 
-UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
+GEN_UDEV_RULES = 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
 		69-md-clustered-confirm-device.rules
-SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.timer \
-		mdadm-last-resort@.service mdadm-grow-continue@.service \
-		mdcheck_start.timer mdcheck_start.service \
-		mdcheck_continue.timer mdcheck_continue.service \
-		mdmonitor-oneshot.timer mdmonitor-oneshot.service
+UDEV_RULES = 01-md-raid-creating.rules $(GEN_UDEV_RULES)
+GEN_SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.service \
+		mdadm-grow-continue@.service mdcheck_start.service \
+		mdcheck_continue.service mdmonitor-oneshot.service
+SYSTEMD_TIMERS = mdadm-last-resort@.timer mdcheck_start.timer \
+		mdcheck_continue.timer mdmonitor-oneshot.timer
+SYSTEMD_UNITS = $(GEN_SYSTEMD_UNITS) $(SYSTEMD_TIMERS)
+
+GEN_MANPAGES = mdadm.8 mdadm.conf.5
+MANPAGES = $(GEN_MANPAGES) md.4 mdmon.8
+MANPAGES4 = $(filter %.4,$(MANPAGES))
+MANPAGES5 = $(filter %.5,$(MANPAGES))
+MANPAGES8 = $(filter %.8,$(MANPAGES))
+GENERATED = $(GEN_MANPAGES:%=man/%) $(GEN_SYSTEMD_UNITS:%=systemd/%) $(GEN_UDEV_RULES:%=udev/%) \
+		systemd/mdadm.shutdown misc/mdcheck misc/mdadm-testsuite
+
+# The values that sed substitutes are not files, so make has no timestamp
+# to compare them against and does not notice "make BINDIR=...". Record
+# each value in a stamp file of its own, rewritten only when the value
+# changes, and let a generated file depend on the stamps of the tokens
+# its template uses.
+SUBST_VARS = BINDIR MISCDIR CONFFILE CONFFILE2 MAP_PATH DEFAULT_METADATA \
+		TESTSDIR TESTSEXECDIR
+SUBST_STAMPS = $(SUBST_VARS:%=.subst-%)
 
 .PHONY: all man check_rundir everything everything-test \
-	install install-static install-man install-udev install-systemd install-bin \
-	uninstall uninstall-udev test clean dist testdist udev-rules
+	install install-static install-man install-udev install-systemd install-bin install-testsuite \
+	uninstall uninstall-udev test clean dist testdist udev-rules FORCE
 
-all : mdadm mdmon udev-rules
+all : mdadm mdmon $(GENERATED)
 man : mdadm.man md.man mdadm.conf.man mdmon.man raid6check.man
 
-udev-rules:
-	$(MAKE) -C udev all
+udev-rules: $(GEN_UDEV_RULES:%=udev/%)
+
+FORCE:
+
+.subst-%: FORCE
+	@echo '$($*)' | cmp -s - $@ 2>/dev/null || echo '$($*)' > $@
+
+man/mdadm.8 : .subst-DEFAULT_METADATA .subst-MAP_PATH .subst-CONFFILE .subst-CONFFILE2
+man/mdadm.conf.5 : .subst-CONFFILE .subst-CONFFILE2
+$(GEN_SYSTEMD_UNITS:%=systemd/%) : .subst-BINDIR .subst-MISCDIR
+$(GEN_UDEV_RULES:%=udev/%) : .subst-BINDIR
+systemd/mdadm.shutdown : .subst-BINDIR
+misc/mdcheck : .subst-BINDIR
+misc/mdadm-testsuite : .subst-TESTSDIR .subst-TESTSEXECDIR
 
 check_rundir:
 	@if [ ! -d "$(dir $(RUN_DIR))" -a  "$(CHECK_RUN_DIR)" = 1 ]; then \
@@ -247,29 +278,47 @@ msg.o: msg.c msg.h
 raid6check : raid6check.o mdadm.h $(CHECK_OBJS)
 	$(CC) $(CXFLAGS) $(LDFLAGS) -o raid6check raid6check.o $(CHECK_OBJS) -lrt
 
-mdadm.8 : mdadm.8.in
-	sed -e 's/{DEFAULT_METADATA}/$(DEFAULT_METADATA)/g' \
-	-e 's,{MAP_PATH},$(MAP_PATH),g' -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  mdadm.8.in > mdadm.8
+man/mdadm.8 : man/mdadm.8.in
+	sed -e 's,@DEFAULT_METADATA@,$(DEFAULT_METADATA),g' \
+	-e 's,@MAP_PATH@,$(MAP_PATH),g' -e 's,@CONFFILE@,$(CONFFILE),g' \
+	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
 
-mdadm.conf.5 : mdadm.conf.5.in
-	sed -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  mdadm.conf.5.in > mdadm.conf.5
+man/mdadm.conf.5 : man/mdadm.conf.5.in
+	sed -e 's,@CONFFILE@,$(CONFFILE),g' \
+	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
 
-mdadm.man : mdadm.8
-	man -l mdadm.8 > mdadm.man
+systemd/% : systemd/%.in
+	sed -e 's,@BINDIR@,$(BINDIR),g;s,@MISCDIR@,$(MISCDIR),g' $< > $@
 
-mdmon.man : mdmon.8
-	man -l mdmon.8 > mdmon.man
+systemd/mdadm.shutdown : systemd/mdadm.shutdown.in
+	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
+	chmod +x $@
 
-md.man : md.4
-	man -l md.4 > md.man
+udev/%.rules : udev/%.rules.in
+	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 
-mdadm.conf.man : mdadm.conf.5
-	man -l mdadm.conf.5 > mdadm.conf.man
+misc/mdcheck : misc/mdcheck.in
+	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
+	chmod +x $@
 
-raid6check.man : raid6check.8
-	man -l raid6check.8 > raid6check.man
+misc/mdadm-testsuite : misc/mdadm-testsuite.in
+	sed -e 's,@TESTSDIR@,$(TESTSDIR),g;s,@TESTSEXECDIR@,$(TESTSEXECDIR),g' $< > $@
+	chmod +x $@
+
+mdadm.man : man/mdadm.8
+	man -l man/mdadm.8 > mdadm.man
+
+mdmon.man : man/mdmon.8
+	man -l man/mdmon.8 > mdmon.man
+
+md.man : man/md.4
+	man -l man/md.4 > md.man
+
+mdadm.conf.man : man/mdadm.conf.5
+	man -l man/mdadm.conf.5 > mdadm.conf.man
+
+raid6check.man : man/raid6check.8
+	man -l man/raid6check.8 > raid6check.man
 
 $(OBJS) : $(INCL) mdmon.h
 $(MON_OBJS) : $(INCL) mdmon.h
@@ -279,54 +328,42 @@ sha1.o : sha1.c sha1.h md5.h
 
 install : install-bin install-man install-udev
 
-install-man: mdadm.8 md.4 mdadm.conf.5 mdmon.8
-	$(INSTALL) -D -m 644 mdadm.8 $(DESTDIR)$(MAN8DIR)/mdadm.8
-	$(INSTALL) -D -m 644 mdmon.8 $(DESTDIR)$(MAN8DIR)/mdmon.8
-	$(INSTALL) -D -m 644 md.4 $(DESTDIR)$(MAN4DIR)/md.4
-	$(INSTALL) -D -m 644 mdadm.conf.5 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
+install-man: $(MANPAGES:%=man/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN4DIR) $(MANPAGES4:%=man/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN5DIR) $(MANPAGES5:%=man/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN8DIR) $(MANPAGES8:%=man/%)
 
-install-udev:
-	$(MAKE) -C udev install BINDIR="$(BINDIR)" DESTDIR="$(DESTDIR)" \
-		UDEVDIR="$(UDEVDIR)" INSTALL="$(INSTALL)"
+install-udev: $(GEN_UDEV_RULES:%=udev/%)
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(UDEVDIR)/rules.d $(UDEV_RULES:%=udev/%)
 
-install-systemd: systemd/mdmon@.service
-	@for file in $(SYSTEMD_UNITS); \
-	do sed -e 's,BINDIR,$(BINDIR),g;s,MISCDIR,$(MISCDIR),g' systemd/$$file > .install.tmp.2 && \
-	   $(INSTALL) -D -m 644 .install.tmp.2 $(DESTDIR)$(SYSTEMD_DIR)/$$file ; \
-	   rm -f .install.tmp.2; \
-	done
-	@for file in mdadm.shutdown ; \
-	do sed -e 's,BINDIR,$(BINDIR),g' systemd/$$file > .install.tmp.3 && \
-	   $(INSTALL) -D -m 755  .install.tmp.3 $(DESTDIR)$(SYSTEMD_DIR)-shutdown/$$file ; \
-	   rm -f .install.tmp.3; \
-	done
-	@for file in mdcheck ; \
-	do sed -e 's,BINDIR,$(BINDIR),g' misc/$$file > .install.tmp.4 && \
-	   $(INSTALL) -D -m 755  .install.tmp.4 $(DESTDIR)$(MISCDIR)/$$file ; \
-	   rm -f .install.tmp.4; \
-	done
+install-systemd: $(GEN_SYSTEMD_UNITS:%=systemd/%) $(SYSTEMD_TIMERS:%=systemd/%) systemd/mdadm.shutdown misc/mdcheck
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(SYSTEMD_DIR) $(SYSTEMD_UNITS:%=systemd/%)
+	$(INSTALL) -D -m 755 -t $(DESTDIR)$(SYSTEMD_DIR)-shutdown systemd/mdadm.shutdown
+	$(INSTALL) -D -m 755 -t $(DESTDIR)$(MISCDIR) misc/mdcheck
 
 install-bin: mdadm mdmon
 	$(INSTALL) -D $(STRIP) -m 755 mdadm $(DESTDIR)$(BINDIR)/mdadm
 	$(INSTALL) -D $(STRIP) -m 755 mdmon $(DESTDIR)$(BINDIR)/mdmon
 
-install-testsuite: swap_super raid6check
+TESTFILES = $(shell find tests -type f | sort)
+TESTFILES_DEST = $(TESTFILES:%=$(DESTDIR)$(TESTSDIR)/%)
+
+$(DESTDIR)$(TESTSDIR)/% : %
+	$(INSTALL) -D -m 644 $< $@
+
+install-testsuite: swap_super raid6check misc/mdadm-testsuite $(TESTFILES_DEST)
 	$(INSTALL) -d $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
-	@for file in $$(find tests -type f | sort); do \
-	   $(ECHO) $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	   $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	done
 	$(INSTALL) -D -m 755 test $(DESTDIR)$(TESTSDIR)/test
 	$(INSTALL) -D -m 755 swap_super $(DESTDIR)$(TESTSEXECDIR)/swap_super
 	$(INSTALL) -D -m 755 raid6check $(DESTDIR)$(TESTSEXECDIR)/raid6check
 	ln -sfr $(DESTDIR)$(TESTSEXECDIR)/raid6check $(DESTDIR)$(TESTSDIR)/raid6check
-	@sed -e 's,@TESTSDIR@,$(TESTSDIR),g;s,@TESTSEXECDIR@,$(TESTSEXECDIR),g' misc/mdadm-testsuite > .install.tmp.6
-	$(INSTALL) -D -m 755 .install.tmp.6 $(DESTDIR)$(BINDIR)/mdadm-testsuite
-	@rm -f .install.tmp.6
+	$(INSTALL) -D -m 755 misc/mdadm-testsuite $(DESTDIR)$(BINDIR)/mdadm-testsuite
 
 uninstall: uninstall-udev
 	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
-	rm -f $(DESTDIR)$(MAN8DIR)/mdadm.8 $(DESTDIR)$(MAN8DIR)/mdmon.8 $(DESTDIR)$(MAN4DIR)/md.4 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
+	rm -f $(MANPAGES4:%=$(DESTDIR)$(MAN4DIR)/%)
+	rm -f $(MANPAGES5:%=$(DESTDIR)$(MAN5DIR)/%)
+	rm -f $(MANPAGES8:%=$(DESTDIR)$(MAN8DIR)/%)
 	rm -f $(SYSTEMD_UNITS:%=$(DESTDIR)$(SYSTEMD_DIR)/%)
 	rm -f $(DESTDIR)$(SYSTEMD_DIR)-shutdown/mdadm.shutdown
 	rm -f $(DESTDIR)$(MISCDIR)/mdcheck
@@ -334,7 +371,7 @@ uninstall: uninstall-udev
 	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
 
 uninstall-udev:
-	$(MAKE) -C udev uninstall DESTDIR="$(DESTDIR)" UDEVDIR="$(UDEVDIR)"
+	rm -f $(UDEV_RULES:%=$(DESTDIR)$(UDEVDIR)/rules.d/%)
 
 test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"
@@ -343,9 +380,8 @@ clean :
 	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core *.man \
 	*.orig *.porig *.rej *.alt merge_file_* \
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
-	raid6check raid6check.o mdmon mdadm.8
+	raid6check raid6check.o $(GENERATED) $(SUBST_STAMPS)
 	rm -rf cov-int
-	$(MAKE) -C udev clean
 
 dist : clean
 	./makedist

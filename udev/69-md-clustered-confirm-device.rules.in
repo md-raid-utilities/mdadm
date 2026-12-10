@@ -13,9 +13,9 @@ ENV{RAID_DISK}!="?*", GOTO="clustermd_end"
 # Based on the received UUID, node confirms the device if
 # it is found by blkid, otherwise the node reports it is
 # missing.
-PROGRAM="BINDIR/blkid -o device -t UUID_SUB=$env{DEVICE_UUID}", ENV{.md.newdevice} = "$result"
+PROGRAM="@BINDIR@/blkid -o device -t UUID_SUB=$env{DEVICE_UUID}", ENV{.md.newdevice} = "$result"
 
-ENV{.md.newdevice}!="", RUN+="BINDIR/mdadm --manage $env{DEVNAME} --cluster-confirm $env{RAID_DISK}:$env{.md.newdevice}"
-ENV{.md.newdevice}=="", RUN+="BINDIR/mdadm --manage $env{DEVNAME} --cluster-confirm $env{RAID_DISK}:missing"
+ENV{.md.newdevice}!="", RUN+="@BINDIR@/mdadm --manage $env{DEVNAME} --cluster-confirm $env{RAID_DISK}:$env{.md.newdevice}"
+ENV{.md.newdevice}=="", RUN+="@BINDIR@/mdadm --manage $env{DEVNAME} --cluster-confirm $env{RAID_DISK}:missing"
 
 LABEL="clustermd_end"
