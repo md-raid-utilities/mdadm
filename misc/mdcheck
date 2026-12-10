@@ -21,14 +21,13 @@
 #
 # See the usage() function or "mdcheck --help" for details.
 
-# If the script is run from systemd, simply write to the journal on stderr.
-# Otherwise, use logger.
+# Log according to the specified log type.
 log() {
-    if [[ "$INVOCATION_ID" ]]; then
-	    echo "$@" >&2
-    else
-	    logger -p daemon.info "mdcheck: $*"
-    fi
+	case "$log_type" in
+		stderr ) printf "%s\n" "$*";;
+		syslog ) logger -p daemon.info "mdcheck: $*";;
+		* ) echo "invalid log_type: $log_type"; exit 1;;
+	esac
 }
 
 # get device name from sysfs
@@ -63,6 +62,10 @@ Options:
 	--duration <time-offset>
 			Set the amount of time to run the checks for
 			(<time-offset> must be understood by "date --date").
+	--log-type stderr|syslog
+			Specify how messages should be logged. By default,
+			stderr is used when running under systemd, and syslog
+			is used otherwise.
 
 Arrays are identified by UUID, and the 'sync_completed' value is stored
 in /var/lib/mdcheck/MD_UUID_<UUID>. When mdcheck has finished checking an
@@ -70,7 +73,9 @@ array, it creates a file /var/lib/mdcheck/Checked_<UUID>.
 
 If --duration <time-offset> is specified, checking will stop at the specified
 time, and mdcheck will exit. The <time-offset> can be any value understood by
-"date --date", but is generally a relative time, such as "10 hours".
+"date --date", but is generally a relative time, such as "10 hours". If mdcheck
+finds any array checks already running, mdcheck will start monitoring those
+checks, then stop them at the specified time as well.
 
 Note that the specified duration will be ignored if a previously-interrupted
 run would have finished within the specified duration. This allows mdcheck to
@@ -100,7 +105,7 @@ set_mode() {
 }
 
 endtime_file=/var/lib/mdcheck/endtime
-args=$(getopt -o "" -l help,continue,start,restart,duration: -n mdcheck -- "$@")
+args=$(getopt -o "" -l help,continue,start,restart,duration:,log-type: -n mdcheck -- "$@")
 rv=$?
 if [ $rv -ne 0 ]; then
 	usage
@@ -108,6 +113,14 @@ if [ $rv -ne 0 ]; then
 fi
 
 eval set -- $args
+
+# If the script is run from systemd, default to writing to the journal on
+# stderr. Otherwise, use syslog.
+if [[ "$INVOCATION_ID" ]]; then
+	log_type=stderr
+else
+	log_type=syslog
+fi
 
 MODE=
 endtime=
@@ -124,6 +137,9 @@ do
 	--duration )
 		shift; dur=$1
 		endtime=$(date --date "$dur" "+%s")
+		;;
+	--log-type )
+		shift; log_type=$1
 		;;
     esac
     shift
@@ -147,8 +163,6 @@ case $MODE in
 	    ;;
 esac
 
-# We need a temp file occasionally...
-tmp=/var/lib/mdcheck/.md-check-$$
 cnt=0
 
 cleanup() {
@@ -172,7 +186,6 @@ cleanup() {
 	cat $sys/md/sync_min > $fl
 	log pause checking $dev at `cat $fl`
     done
-    rm -f "$tmp"
 }
 
 # Read the UUID of an array at the given sysfs path. Print the UUID when
@@ -202,13 +215,51 @@ read_uuid_sysfs() {
 	printf "%s\n" "$uuid"
 }
 
+# Replace a file with a new one, with (potentially) changed contents. Make the
+# change in a way that should be resistant to leaving incomplete data in the
+# case of write failure, SIGKILL, or a system crash.
+# The first argument is the target path; subsequent arguments are passed to
+# printf.
+replace_file() {
+	local path=$1
+	shift
+	local tmp=$path.tmp
+	# shellcheck disable=2059
+	if printf "$@" > "$tmp" && sync "$tmp" && mv "$tmp" "$path" ; then
+		return 0
+	fi
+	log "WARNING: failed to replace $path"
+	return 1
+}
+
 trap 'exit 129' 2 3
 trap 'exit 0' 15
 trap 'cleanup' 0
 
+# During installation, the BIN-DIR (without the '-') token gets replaced with
+# the target installation dir for the mdadm binary.
+# shellcheck disable=2050
+if [[ BINDIR =~ ^[B]INDIR$ ]] ; then
+	# The script is being run from the mdadm source directory. Find mdadm
+	# from the shell's PATH.
+	MDADM="$(which mdadm)" || :
+else
+	# The script has been installed.
+	MDADM=BINDIR/mdadm
+fi
+
+if ! [ -x "$MDADM" ] ; then
+	echo "cannot locate mdadm executable" >&2
+	exit 1
+fi
+
 # firstly, clean out really old state files
 mkdir -p /var/lib/mdcheck
 find /var/lib/mdcheck -name "MD_UUID*" -type f -mtime +180 -exec rm {} \;
+# Remove any temp files left over due to crash.
+find /var/lib/mdcheck -name "*.tmp" -type f -delete
+# Also remove any temp files left over from previous mdcheck versions.
+find /var/lib/mdcheck/ -name ".md-check*" -type f -delete
 
 # if we are using a duration, check for originally-specified endtime
 if [ -n "$endtime" ] && [ -f "$endtime_file" ]
@@ -237,7 +288,8 @@ fi
 for sync_act in /sys/block/*/md/sync_action
 do
 	[ -e "$sync_act" ] || continue
-	if [ "`cat $sync_act`" != 'idle' ]
+	current_action=$(cat "$sync_act")
+	if [ "$current_action" != 'idle' ] && [ "$current_action" != 'check' ]
 	then # This array is busy
 		continue
 	fi
@@ -255,8 +307,7 @@ do
 	MD_UUID=$(read_uuid_sysfs "$sys" "$metadata_version")
 	if [[ -z "$MD_UUID" ]] ; then
 		# fall back to mdadm
-		BINDIR/mdadm --detail --export "$dev" | grep '^MD_UUID=' > $tmp || continue
-		source $tmp
+		MD_UUID=$("$MDADM" --detail --export "$dev" | grep '^MD_UUID=' | cut -d= -f2-)
 	fi
 	[[ "$MD_UUID" ]] || continue
 
@@ -277,10 +328,14 @@ do
 	eval MD_${cnt}_fl=\$fl
 	eval MD_${cnt}_sys=\$sys
 	eval MD_${cnt}_dev=\$dev
-	echo $start > $fl
-	echo $start > $sys/md/sync_min
-	echo check > $sys/md/sync_action
-	log checking $dev from $start
+	if [ "$current_action" = "check" ] ; then
+		log "monitoring already-running check on $dev"
+	else
+		replace_file "$fl" "%s\n" "$start"
+		echo "$start" > "$sys/md/sync_min"
+		echo check > "$sys/md/sync_action"
+		log "checking $dev from $start"
+	fi
 done
 
 if [ -z "$endtime" ]
@@ -308,12 +363,16 @@ do
 		then
 			log finished checking $dev
 			eval MD_${i}_fl=
-			rm -f "$fl"
-			touch "${fl/MD_UUID_/Checked_}"
-			continue;
+			checked="${fl/MD_UUID_/Checked_}"
+			if touch "$checked" && sync "$(dirname "$checked")" ; then
+				rm -f "$fl"
+			else
+				log "WARNING: failed to create file: $checked"
+			fi
+			continue
 		fi
 		read a rest < $sys/md/sync_completed
-		echo $a > $fl
+		replace_file "$fl" "%s\n" "$a"
 		any=yes
 	done
 	# mdcheck_continue.timer is started by mdcheck_start.timer.
