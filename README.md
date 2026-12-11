@@ -23,6 +23,9 @@
 
 # Questions and Support
 
+See [Security Policy](SECURITY.md) for supported versions, stable branch maintenance,
+and instructions for reporting security vulnerabilities.
+
 This Github site is **not** right place to ask if your are looking for:
 - support from Linux Raid Community;
 - support with kernel issues;
