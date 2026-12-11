@@ -111,6 +111,7 @@ struct option long_options[] = {
 	{"offroot", 0, 0, OffRootOpt},
 	{"udev", 0, 0, Udev},
 	{"examine-badblocks", 0, 0, ExamineBB},
+	{"pfc-md", 1, 0, PlatformFirmwareCompatibilityMD},
 
 	{"dump", 1, 0, Dump},
 	{"restore", 1, 0, Restore},
@@ -151,6 +152,7 @@ struct option long_options[] = {
 	{"write-journal", 1, 0, WriteJournal},
 	{"consistency-policy", 1, 0, 'k'},
 	{"logical-block-size", 1, 0, LogicalBlockSize},
+	{"pfc", 1, 0, PlatformFirmwareCompatibility},
 
 	/* For assemble */
 	{"uuid", 1, 0, 'u'},
@@ -337,6 +339,9 @@ char Help_create[] =
 "                     -k : maintains consistency in case of unexpected shutdown.\n"
 "  --write-zeroes        : Write zeroes to the disks before creating. This will bypass initial sync.\n"
 "  --logical-block-size= : Set the logical block size (in Byte) for the RAID.\n"
+"  --pfc=                : Check the requested RAID layout for compatibility\n"
+"                        : with the target platform firmware.\n"
+"                        : Platform firmware is a boot environment such as UEFI.\n"
 "\n"
 ;
 
@@ -485,6 +490,8 @@ char Help_misc[] =
 "  --test        -t   : exit status 0 if ok, 1 if degrade, 2 if dead, 4 if missing\n"
 "  --wait        -W   : wait for resync/rebuild/recovery to finish\n"
 "  --action=          : initiate or abort ('idle' or 'frozen') a 'check' or 'repair'.\n"
+"  --pfc-md=          : Check an MD device for compatibility with the selected\n"
+"                     : platform firmware profile\n"
 ;
 
 char Help_monitor[] =
