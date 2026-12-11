@@ -46,11 +46,6 @@ static char T10[] = "Linux-MD";
  * 10 years with 2 leap years.
  */
 #define DECADE (3600*24*(365*10+2))
-unsigned long crc32(
-	unsigned long crc,
-	const unsigned char *buf,
-	unsigned len);
-
 #define DDF_NOTFOUND (~0U)
 #define DDF_CONTAINER (DDF_NOTFOUND-1)
 
@@ -580,7 +575,7 @@ static be32 calc_crc(void *buf, int len)
 	__u32 newcrc;
 	ddf->crc = cpu_to_be32(0xffffffff);
 
-	newcrc = crc32(0, buf, len);
+	newcrc = crc32_le(0, buf, len);
 	ddf->crc = oldcrc;
 	/* The crc is stored (like everything) bigendian, so convert
 	 * here for simplicity
@@ -2783,8 +2778,8 @@ static int init_super_ddf_bvd(struct supertype *st,
 	make_header_guid(ve->guid);
 	ve->unit = cpu_to_be16(info->md_minor);
 	ve->pad0 = 0xFFFF;
-	ve->guid_crc._v16 = crc32(0, (unsigned char *)ddf->anchor.guid,
-				  DDF_GUID_LEN);
+	ve->guid_crc._v16 = crc32_le(0, (unsigned char *)ddf->anchor.guid,
+				     DDF_GUID_LEN);
 	ve->type = cpu_to_be16(0);
 	ve->state = DDF_state_degraded; /* Will be modified as devices are added */
 	if (info->state & 1) /* clean */

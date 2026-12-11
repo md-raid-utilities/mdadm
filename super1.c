@@ -1757,8 +1757,6 @@ static unsigned long choose_bm_space(unsigned long devsize)
 
 static void free_super1(struct supertype *st);
 
-__u32 crc32c_le(__u32 crc, unsigned char const *p, size_t len);
-
 static int write_init_ppl1(struct supertype *st, struct mdinfo *info, int fd)
 {
 	struct mdp_superblock_1 *sb = st->sb;
