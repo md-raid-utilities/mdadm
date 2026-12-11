@@ -1235,6 +1235,9 @@ int main(int argc, char *argv[])
 			if (shape_set_logical_block_size(&s, optarg) != MDADM_STATUS_SUCCESS)
 				exit(2);
 			continue;
+		case O(CREATE, PlatformFirmwareCompatibility):
+			c.pfc = optarg;
+			continue;
 		}
 		/* We have now processed all the valid options. Anything else is
 		 * an error
