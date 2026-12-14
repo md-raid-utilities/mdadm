@@ -31,7 +31,7 @@
 include make.tmpl
 
 # Directories that have something to build.
-SUBDIRS = udev systemd
+SUBDIRS = udev systemd man
 CLEAN_SUBDIRS = $(SUBDIRS)
 
 # define "CXFLAGS" to give extra flags to CC.
@@ -147,11 +147,6 @@ ifeq (, $(findstring -DNO_LIBUDEV,  $(CXFLAGS)))
 	LDLIBS += -ludev
 endif
 
-MANDIR  = /usr/share/man
-MAN4DIR = $(MANDIR)/man4
-MAN5DIR = $(MANDIR)/man5
-MAN8DIR = $(MANDIR)/man8
-
 OBJS = mdadm.o config.o policy.o mdstat.o  ReadMe.o uuid.o util.o maps.o lib.o udev.o \
        Manage.o Assemble.o Build.o \
        Create.o Detail.o Examine.o Grow.o mdmonitor.o dlink.o Kill.o Query.o \
@@ -176,11 +171,6 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 
 MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 
-MANPAGES = mdadm.8 mdadm.conf.5 md.4 mdmon.8
-MANPAGES4 = $(filter %.4,$(MANPAGES))
-MANPAGES5 = $(filter %.5,$(MANPAGES))
-MANPAGES8 = $(filter %.8,$(MANPAGES))
-
 ALL_TARGETS = $(addprefix all-,$(SUBDIRS))
 CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 
@@ -190,7 +180,11 @@ CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
 all : mdadm mdmon $(ALL_TARGETS)
-man : mdadm.man md.man mdadm.conf.man mdmon.man raid6check.man
+
+# Ordered after all-man so that a parallel "make everything" does not run
+# two sub-makes in man/ at the same time.
+man: all-man
+	$(MAKE) -C man/ man
 
 $(ALL_TARGETS):
 	$(MAKE) -C $(@:all-%=%) all
@@ -232,30 +226,6 @@ msg.o: msg.c msg.h
 raid6check : raid6check.o mdadm.h $(CHECK_OBJS)
 	$(CC) $(CXFLAGS) $(LDFLAGS) -o raid6check raid6check.o $(CHECK_OBJS) -lrt
 
-man/mdadm.8 : man/mdadm.8.in
-	sed -e 's/@DEFAULT_METADATA@/$(DEFAULT_METADATA)/g' \
-	-e 's,@MAP_PATH@,$(MAP_PATH),g' -e 's,@CONFFILE@,$(CONFFILE),g' \
-	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
-
-man/mdadm.conf.5 : man/mdadm.conf.5.in
-	sed -e 's,@CONFFILE@,$(CONFFILE),g' \
-	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
-
-mdadm.man : man/mdadm.8
-	man -l man/mdadm.8 > mdadm.man
-
-mdmon.man : man/mdmon.8
-	man -l man/mdmon.8 > mdmon.man
-
-md.man : man/md.4
-	man -l man/md.4 > md.man
-
-mdadm.conf.man : man/mdadm.conf.5
-	man -l man/mdadm.conf.5 > mdadm.conf.man
-
-raid6check.man : man/raid6check.8
-	man -l man/raid6check.8 > raid6check.man
-
 $(OBJS) : $(INCL) mdmon.h
 $(MON_OBJS) : $(INCL) mdmon.h
 
@@ -264,10 +234,8 @@ sha1.o : sha1.c sha1.h md5.h
 
 install : install-bin install-man install-udev
 
-install-man: $(MANPAGES:%=man/%)
-	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN4DIR) $(MANPAGES4:%=man/%)
-	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN5DIR) $(MANPAGES5:%=man/%)
-	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN8DIR) $(MANPAGES8:%=man/%)
+install-man:
+	$(MAKE) -C man install
 
 install-udev:
 	$(MAKE) -C udev install
@@ -300,9 +268,7 @@ install-testsuite: swap_super raid6check
 
 uninstall: uninstall-udev
 	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
-	rm -f $(MANPAGES4:%=$(DESTDIR)$(MAN4DIR)/%)
-	rm -f $(MANPAGES5:%=$(DESTDIR)$(MAN5DIR)/%)
-	rm -f $(MANPAGES8:%=$(DESTDIR)$(MAN8DIR)/%)
+	$(MAKE) -C man uninstall
 	$(MAKE) -C systemd uninstall
 	rm -f $(DESTDIR)$(MISCDIR)/mdcheck
 	rm -f $(DESTDIR)$(BINDIR)/mdadm-testsuite
@@ -315,10 +281,10 @@ test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"
 
 clean : $(CLEAN_TARGETS)
-	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core *.man \
+	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core \
 	*.orig *.porig *.rej *.alt merge_file_* \
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
-	raid6check raid6check.o mdmon man/mdadm.8
+	raid6check raid6check.o
 	rm -rf cov-int
 
 $(CLEAN_TARGETS):
