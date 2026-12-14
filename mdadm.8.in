@@ -1017,6 +1017,12 @@ and choose an appropriate LBS accordingly.
 The option should be set by the user based on their own usage scenario, choosing
 an LBS value that best matches their needs.
 
+.TP
+.BR \-\-pfc=
+Check the requested RAID layout for compatibility with the target platform
+firmware. The argument selects a compatibility profile. Platform firmware refers
+to a boot environment such as UEFI. This option is only valid in Create mode.
+
 .SH For assemble:
 
 .TP

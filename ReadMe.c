@@ -151,6 +151,7 @@ struct option long_options[] = {
 	{"write-journal", 1, 0, WriteJournal},
 	{"consistency-policy", 1, 0, 'k'},
 	{"logical-block-size", 1, 0, LogicalBlockSize},
+	{"pfc", 1, 0, PlatformFirmwareCompatibility},
 
 	/* For assemble */
 	{"uuid", 1, 0, 'u'},
@@ -337,6 +338,9 @@ char Help_create[] =
 "                     -k : maintains consistency in case of unexpected shutdown.\n"
 "  --write-zeroes        : Write zeroes to the disks before creating. This will bypass initial sync.\n"
 "  --logical-block-size= : Set the logical block size (in Byte) for the RAID.\n"
+"  --pfc=                : Check the requested RAID layout for compatibility\n"
+"                        : with the target platform firmware.\n"
+"                        : Platform firmware is a boot environment such as UEFI.\n"
 "\n"
 ;
 
