@@ -30,6 +30,10 @@
 
 include make.tmpl
 
+# Directories that have something to build.
+SUBDIRS = udev
+CLEAN_SUBDIRS = $(SUBDIRS)
+
 # define "CXFLAGS" to give extra flags to CC.
 # e.g.  make CXFLAGS=-O to optimise
 CXFLAGS ?=-O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE
@@ -149,11 +153,6 @@ MAN4DIR = $(MANDIR)/man4
 MAN5DIR = $(MANDIR)/man5
 MAN8DIR = $(MANDIR)/man8
 
-UDEVDIR := $(shell $(PKG_CONFIG) --variable=udevdir udev 2>/dev/null)
-ifndef UDEVDIR
- UDEVDIR = /lib/udev
-endif
-
 OBJS = mdadm.o config.o policy.o mdstat.o  ReadMe.o uuid.o util.o maps.o lib.o udev.o \
        Manage.o Assemble.o Build.o \
        Create.o Detail.o Examine.o Grow.o mdmonitor.o dlink.o Kill.o Query.o \
@@ -178,8 +177,6 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 
 MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 
-UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
-		69-md-clustered-confirm-device.rules
 SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.timer \
 		mdadm-last-resort@.service mdadm-grow-continue@.service \
 		mdcheck_start.timer mdcheck_start.service \
@@ -191,12 +188,19 @@ MANPAGES4 = $(filter %.4,$(MANPAGES))
 MANPAGES5 = $(filter %.5,$(MANPAGES))
 MANPAGES8 = $(filter %.8,$(MANPAGES))
 
+ALL_TARGETS = $(addprefix all-,$(SUBDIRS))
+CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
+
 .PHONY: all man check_rundir everything everything-test \
 	install install-static install-man install-udev install-systemd install-bin \
-	uninstall uninstall-udev test clean dist testdist udev-rules
+	uninstall uninstall-udev test clean dist testdist udev-rules \
+	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
-all : mdadm mdmon udev-rules
+all : mdadm mdmon $(ALL_TARGETS)
 man : mdadm.man md.man mdadm.conf.man mdmon.man raid6check.man
+
+$(ALL_TARGETS):
+	$(MAKE) -C $(@:all-%=%) all
 
 udev-rules:
 	$(MAKE) -C udev all
@@ -273,8 +277,7 @@ install-man: $(MANPAGES:%=man/%)
 	$(INSTALL) -D -m 644 -t $(DESTDIR)$(MAN8DIR) $(MANPAGES8:%=man/%)
 
 install-udev:
-	$(MAKE) -C udev install BINDIR="$(BINDIR)" DESTDIR="$(DESTDIR)" \
-		UDEVDIR="$(UDEVDIR)" INSTALL="$(INSTALL)"
+	$(MAKE) -C udev install
 
 install-systemd: systemd/mdmon@.service
 	@for file in $(SYSTEMD_UNITS); \
@@ -323,18 +326,20 @@ uninstall: uninstall-udev
 	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
 
 uninstall-udev:
-	$(MAKE) -C udev uninstall DESTDIR="$(DESTDIR)" UDEVDIR="$(UDEVDIR)"
+	$(MAKE) -C udev uninstall
 
 test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"
 
-clean :
+clean : $(CLEAN_TARGETS)
 	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core *.man \
 	*.orig *.porig *.rej *.alt merge_file_* \
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
 	raid6check raid6check.o mdmon man/mdadm.8
 	rm -rf cov-int
-	$(MAKE) -C udev clean
+
+$(CLEAN_TARGETS):
+	$(MAKE) -C $(@:clean-%=%) clean
 
 dist : clean
 	./makedist
