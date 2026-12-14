@@ -1,5 +1,5 @@
 # Prerequisite:
-# 1. The clustermd_tests/ cases only support to test 2-node-cluster, cluster
+# 1. The tests/clustered/ cases only support to test 2-node-cluster, cluster
 #    requires packages: 'pacemaker+corosync+sbd+crmsh', all packages link at
 #    "https://github.com/ClusterLabs/", and also requires dlm resource running
 #    on each node of cluster.

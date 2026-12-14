@@ -29,7 +29,7 @@ system_speed_limit_min=0
 test_speed_limit_min=100
 test_speed_limit_max=500
 
-# used by clustermd_tests
+# used by the clustered suite
 nodes_system_speed_limit_min=()
 nodes_system_speed_limit_max=()
 # NODE1, NODE2
@@ -214,7 +214,7 @@ do_help() {
 	Example for disk mode: ./test --dev=disk --disks=/dev/sda{2..15}
 	Options:
 		--tests=test1,test2,...     Comma separated list of tests to run
-		--testdir=                  Specify testdir as tests|clustermd_tests
+		--testdir=                  Specify testdir as tests|tests/clustered
 		--raidtype=                 raid0|linear|raid1|raid456|raid10|ddf|imsm
 		--disable-multipath         Disable any tests involving multipath
 		--disable-integrity         Disable slow tests of RAID[56] consistency
@@ -260,8 +260,8 @@ parse_args() {
 			tests )
 				testdir=tests
 			;;
-			clustermd_tests )
-				testdir=clustermd_tests
+			tests/clustered )
+				testdir=tests/clustered
 				CLUSTER_CONF="$PWD/$testdir/cluster_conf"
 			;;
 			* )
