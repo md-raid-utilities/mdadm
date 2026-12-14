@@ -21,12 +21,12 @@ GENERATED = $(GEN_MANPAGES) mdadm.man mdmon.man md.man mdadm.conf.man \
 
 all: $(GEN_MANPAGES)
 
-mdadm.8: mdadm.8.in
+mdadm.8: mdadm.8.in .subst-DEFAULT_METADATA .subst-MAP_PATH .subst-CONFFILE .subst-CONFFILE2
 	sed -e 's/@DEFAULT_METADATA@/$(DEFAULT_METADATA)/g' \
 	-e 's,@MAP_PATH@,$(MAP_PATH),g' -e 's,@CONFFILE@,$(CONFFILE),g' \
 	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
 
-mdadm.conf.5: mdadm.conf.5.in
+mdadm.conf.5: mdadm.conf.5.in .subst-CONFFILE .subst-CONFFILE2
 	sed -e 's,@CONFFILE@,$(CONFFILE),g' \
 	-e 's,@CONFFILE2@,$(CONFFILE2),g' $< > $@
 
@@ -58,4 +58,5 @@ uninstall:
 	rm -f $(MANPAGES8:%=$(DESTDIR)$(MAN8DIR)/%)
 
 clean:
-	rm -f $(GENERATED)
+	rm -f $(GENERATED) .subst-DEFAULT_METADATA .subst-MAP_PATH \
+		.subst-CONFFILE .subst-CONFFILE2

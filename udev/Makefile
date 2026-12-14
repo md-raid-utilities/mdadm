@@ -17,6 +17,8 @@ UDEV_RULES = 01-md-raid-creating.rules $(GEN_UDEV_RULES)
 
 all: $(GEN_UDEV_RULES)
 
+$(GEN_UDEV_RULES): .subst-BINDIR
+
 %.rules: %.rules.in
 	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 
@@ -27,4 +29,4 @@ uninstall:
 	rm -f $(UDEV_RULES:%=$(DESTDIR)$(UDEVDIR)/rules.d/%)
 
 clean:
-	rm -f $(GEN_UDEV_RULES)
+	rm -f $(GEN_UDEV_RULES) .subst-BINDIR
