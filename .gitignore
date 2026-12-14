@@ -4,6 +4,8 @@
 /man/mdadm.8
 /man/mdadm.conf.5
 /man/*.man
+/misc/mdcheck
+/misc/mdadm-testsuite
 /systemd/mdadm-grow-continue@.service
 /systemd/mdadm-last-resort@.service
 /systemd/mdadm.shutdown

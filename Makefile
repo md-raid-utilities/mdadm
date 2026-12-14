@@ -31,7 +31,7 @@
 include make.tmpl
 
 # Directories that have something to build.
-SUBDIRS = udev systemd man
+SUBDIRS = udev systemd man misc
 CLEAN_SUBDIRS = $(SUBDIRS)
 
 # define "CXFLAGS" to give extra flags to CC.
@@ -242,11 +242,7 @@ install-udev:
 
 install-systemd:
 	$(MAKE) -C systemd install
-	@for file in mdcheck ; \
-	do sed -e 's,@BINDIR@,$(BINDIR),g' misc/$$file > .install.tmp.4 && \
-	   $(INSTALL) -D -m 755  .install.tmp.4 $(DESTDIR)$(MISCDIR)/$$file ; \
-	   rm -f .install.tmp.4; \
-	done
+	$(MAKE) -C misc install-mdcheck
 
 install-bin: mdadm mdmon
 	$(INSTALL) -D $(STRIP) -m 755 mdadm $(DESTDIR)$(BINDIR)/mdadm
@@ -262,16 +258,14 @@ install-testsuite: swap_super raid6check
 	$(INSTALL) -D -m 755 swap_super $(DESTDIR)$(TESTSEXECDIR)/swap_super
 	$(INSTALL) -D -m 755 raid6check $(DESTDIR)$(TESTSEXECDIR)/raid6check
 	ln -sfr $(DESTDIR)$(TESTSEXECDIR)/raid6check $(DESTDIR)$(TESTSDIR)/raid6check
-	@sed -e 's,@TESTSDIR@,$(TESTSDIR),g;s,@TESTSEXECDIR@,$(TESTSEXECDIR),g' misc/mdadm-testsuite > .install.tmp.6
-	$(INSTALL) -D -m 755 .install.tmp.6 $(DESTDIR)$(BINDIR)/mdadm-testsuite
-	@rm -f .install.tmp.6
+	$(MAKE) -C misc install-testsuite
 
 uninstall: uninstall-udev
 	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
 	$(MAKE) -C man uninstall
 	$(MAKE) -C systemd uninstall
-	rm -f $(DESTDIR)$(MISCDIR)/mdcheck
-	rm -f $(DESTDIR)$(BINDIR)/mdadm-testsuite
+	$(MAKE) -C misc uninstall-mdcheck
+	$(MAKE) -C misc uninstall-testsuite
 	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
 
 uninstall-udev:
