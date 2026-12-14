@@ -131,6 +131,23 @@ DDATE = $(if $(VERS_DATE),-DVERS_DATE="\"$(VERS_DATE)\"",)
 DEXTRAVERSION = $(if $(EXTRAVERSION),-DEXTRAVERSION="\" - $(EXTRAVERSION)\"",)
 CFLAGS += $(DVERS) $(DDATE) $(DEXTRAVERSION)
 
+# The values above that end up in the programs as preprocessor
+# defines, each one stamped in .subst-NAME by the rule in make.tmpl.
+# The list holds make variable names. A value can reach the sources
+# under a different name: MAILCMD arrives as the Sendmail define.
+# VERSION and VERS_DATE are not settings but follow the git state, so
+# their stamps change whenever HEAD moves and ReadMe.o picks up the
+# new version string.
+#
+# The whole set is used by the targets that compile every source in a
+# single command and by clean; an object file depends only on the
+# stamps of the values it really uses, see "The compiled-in values"
+# below.
+SUBST_VARS = BINDIR CONFFILE CONFFILE2 MAP_DIR MAP_FILE BACKUP_DIR \
+	     MDMON_DIR FAILED_SLOTS_DIR MAILCMD DEBIAN DEFAULT_OLD_METADATA \
+	     EXTRAVERSION VERSION VERS_DATE
+SUBST_STAMPS = $(SUBST_VARS:%=.subst-%)
+
 # The glibc TLS ABI requires applications that call clone(2) to set up
 # TLS data structures, use pthreads until mdmon implements this support
 USE_PTHREADS = 1
@@ -211,13 +228,13 @@ everything-test: all swap_super \
 mdadm : $(OBJS) | check_rundir
 	$(CC) $(CFLAGS) $(LDFLAGS) -o mdadm $(OBJS) $(LDLIBS)
 
-mdadm.Os : $(SRCS) $(INCL)
+mdadm.Os : $(SRCS) $(INCL) $(SUBST_STAMPS)
 	$(CC) -o mdadm.Os $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) -DHAVE_STDINT_H -Os $(SRCS) $(LDLIBS)
 
-mdadm.O2 : $(SRCS) $(INCL) mdmon.O2
+mdadm.O2 : $(SRCS) $(INCL) mdmon.O2 $(SUBST_STAMPS)
 	$(CC) -o mdadm.O2 $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) -DHAVE_STDINT_H -O2 $(SRCS) $(LDLIBS)
 
-mdmon.O2 : $(MON_SRCS) $(INCL) mdmon.h
+mdmon.O2 : $(MON_SRCS) $(INCL) mdmon.h $(SUBST_STAMPS)
 	$(CC) -o mdmon.O2 $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $(MON_LDFLAGS) -DHAVE_STDINT_H -O2 $(MON_SRCS) $(LDLIBS)
 
 mdmon : $(MON_OBJS) | check_rundir
@@ -229,6 +246,23 @@ raid6check : raid6check.o mdadm.h $(CHECK_OBJS)
 
 $(OBJS) : $(INCL) mdmon.h
 $(MON_OBJS) : $(INCL) mdmon.h
+
+# The compiled-in values. Each object depends on the stamps of the
+# values it uses, so that "make BINDIR=..." recompiles those objects
+# and leaves the rest alone. A value a source only tests for, such as
+# DEBIAN, counts as a use like any other. The headers only carry the
+# #ifndef fallbacks and do not count as a use. Keep the list in sync
+# when a source starts or stops using one of the values.
+policy.o util.o : .subst-BINDIR
+config.o : .subst-CONFFILE .subst-CONFFILE2
+mapfile.o : .subst-MAP_DIR .subst-MAP_FILE
+Grow.o : .subst-BACKUP_DIR
+mdmon.o mdmonitor.o msg.o util.o : .subst-MDMON_DIR
+policy.o : .subst-FAILED_SLOTS_DIR
+mdmonitor.o : .subst-MAILCMD		# MAILCMD is -DSendmail in the sources
+config.o : .subst-DEBIAN
+super0.o super1.o : .subst-DEFAULT_OLD_METADATA
+ReadMe.o : .subst-EXTRAVERSION .subst-VERSION .subst-VERS_DATE
 
 sha1.o : sha1.c sha1.h md5.h
 	$(CC) $(CFLAGS) -DHAVE_STDINT_H -o sha1.o -c sha1.c
@@ -278,7 +312,7 @@ clean : $(CLEAN_TARGETS)
 	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core \
 	*.orig *.porig *.rej *.alt merge_file_* \
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
-	raid6check raid6check.o
+	raid6check raid6check.o $(SUBST_STAMPS)
 	rm -rf cov-int
 
 $(CLEAN_TARGETS):
