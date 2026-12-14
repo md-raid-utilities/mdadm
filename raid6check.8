@@ -15,8 +15,13 @@ Linux Software RAID
 
 .B raid6check
 .RI [ options ]
-.I "<raid6_device> <start_stripe> <number_of_stripes>"
-.RB [ autorepair ]
+.IB "<raid6_device> " check
+.RI [ "<start_stripe> " [ <number_of_stripes> ]]
+
+.B raid6check
+.RI [ options ]
+.IB "<raid6_device> " autorepair
+.RI [ "<start_stripe> " [ <number_of_stripes> ]]
 
 .B raid6check
 .RI [ options ]
@@ -42,12 +47,17 @@ component drive has the mismatch.
 Since it works at stripe level, it can report different drives with
 mismatches at different stripes.
 
-In addition to the MD device, "raid6check" requries a starting stripe
-(usually 0) and the number of stripes to be checked.
-If this third parameter is also 0, it will check the array up to
+The "check" command optionally takes a starting stripe (default 0)
+and the number of stripes to be checked.
+If the number of stripes is omitted or 0, it will check the array up to
 the end.
-If the fourth parameter is "autorepair", it will overwrite single-slot
-errors.
+The "autorepair" command works like "check", but it will also overwrite
+single-slot errors.
+
+The older syntax
+.I "<raid6_device> <start_stripe> <number_of_stripes>"
+.RB [ autorepair ]
+is still accepted but deprecated.
 
 "raid6check" will start printing information about the RAID6, then
 for each stripe, it will report the parity rotation status.
@@ -76,35 +86,35 @@ Limit the read check rate (for the whole array device) in MiB/second.
 
 .SH EXAMPLES
 
-.B "  raid6check /dev/md0 0 0"
+.B "  raid6check /dev/md0 check"
 .br
 This will check /dev/md0 from start to end.
 
-.B "  raid6check --max-speed 100 /dev/md0 0 0"
+.B "  raid6check --max-speed 100 /dev/md0 check"
 .br
 This will check /dev/md0 from start to end, reading at most
 100 MiB/s from its component drives.
 
-.B "  raid6check /dev/md3 0 1 autorepair"
+.B "  raid6check /dev/md3 autorepair 0 1"
 .br
 This will check the first stripe of /dev/md3.
 Any error will be reported, and if single-slot, repaired.
 
-.B "  raid6check /dev/md3 0 repair 1 -1 -2"
+.B "  raid6check /dev/md3 repair 0 -1 -2"
 .br
 This will check the first stripe of /dev/md3.
 If any inconsistencies are found, repair is performed assuming
 the two parities are incorrect.
 
-.B "  raid6check /dev/md1 1000 0"
+.B "  raid6check /dev/md1 check 1000"
 .br
 This will check /dev/md1 from stripe 1000 up to the end.
 
-.B "  raid6check /dev/m127 128 256"
+.B "  raid6check /dev/md127 check 128 256"
 .br
 This will check 256 stripes of /dev/md127 starting from stripe 128.
 
-.B "  raid6check /dev/md0 0 0 | grep -i error > md0_err.log"
+.B "  raid6check /dev/md0 check | grep -i error > md0_err.log"
 .br
 This will check /dev/md0 completely and create a log file only
 with errors, if any.

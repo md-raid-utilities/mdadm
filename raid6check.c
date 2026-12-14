@@ -705,14 +705,71 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	if (bad_usage || argc < 4) {
+	/* Parse by command name (argv[2]) */
+	if (argc < 3) {
+		bad_usage = true;
+	} else if (strcmp(argv[2], "check") == 0) {
+		if (argc > 5) {
+			bad_usage = true;
+		} else {
+			start = argc > 3 ? getnum(argv[3], &err) : 0;
+			length = argc > 4 ? getnum(argv[4], &err) : 0;
+		}
+	} else if (strcmp(argv[2], "autorepair") == 0) {
+		if (argc > 5) {
+			bad_usage = true;
+		} else {
+			repair = AUTO_REPAIR;
+			start = argc > 3 ? getnum(argv[3], &err) : 0;
+			length = argc > 4 ? getnum(argv[4], &err) : 0;
+		}
+	} else if (strcmp(argv[2], "repair") == 0) {
+		if (argc != 6) {
+			bad_usage = true;
+		} else {
+			repair = MANUAL_REPAIR;
+			start = getnum(argv[3], &err);
+			length = 1;
+			failed_disk1 = getnum(argv[4], &err);
+			failed_disk2 = getnum(argv[5], &err);
+		}
+	} else {
+		/* Deprecated syntax: md_device start_stripe length_stripes [autorepair] */
+		if (argc == 5 && strcmp(argv[4], "autorepair") == 0)
+			repair = AUTO_REPAIR;
+		else if (argc != 4)
+			bad_usage = true;
+
+		if (!bad_usage) {
+			start = getnum(argv[2], &err);
+			length = getnum(argv[3], &err);
+			if (err)
+				bad_usage = true;
+			else
+				fprintf(stderr, "%s: deprecated syntax, use: %s %s %s %s %s\n",
+					prg, prg, argv[1],
+					repair == AUTO_REPAIR ? "autorepair" : "check",
+					argv[2], argv[3]);
+		}
+	}
+
+	if (bad_usage) {
 		fprintf(stderr,
-			"Usage: %s [--max-speed MiB/s] md_device start_stripe length_stripes [autorepair]\n",
+			"Usage: %s [--max-speed MiB/s] md_device check [start_stripe [length_stripes]]\n",
+			prg);
+		fprintf(stderr,
+			"   or: %s [--max-speed MiB/s] md_device autorepair [start_stripe [length_stripes]]\n",
 			prg);
 		fprintf(stderr,
 			"   or: %s [--max-speed MiB/s] md_device repair stripe failed_slot_1 failed_slot_2\n",
 			prg);
 		exit_err = 1;
+		goto exitHere;
+	}
+
+	if (err) {
+		fprintf(stderr, "%s: Bad number: %s\n", prg, err);
+		exit_err = 4;
 		goto exitHere;
 	}
 
@@ -777,18 +834,7 @@ int main(int argc, char *argv[])
 	raid_disks = info->array.raid_disks;
 	chunk_size = info->array.chunk_size;
 	layout = info->array.layout;
-	if (strcmp(argv[2], "repair") == 0) {
-		if (argc != 6) {
-			fprintf(stderr, "For repair mode, call %s md_device repair stripe failed_slot_1 failed_slot_2\n", prg);
-			exit_err = 1;
-			goto exitHere;
-		}
-		repair = MANUAL_REPAIR;
-		start = getnum(argv[3], &err);
-		length = 1;
-		failed_disk1 = getnum(argv[4], &err);
-		failed_disk2 = getnum(argv[5], &err);
-
+	if (repair == MANUAL_REPAIR) {
 		if (failed_disk1 >= info->array.raid_disks) {
 			fprintf(stderr, "%s: failed_slot_1 index is higher than number of devices in raid\n", prg);
 			exit_err = 4;
@@ -804,24 +850,6 @@ int main(int argc, char *argv[])
 			exit_err = 4;
 			goto exitHere;
 		}
-	} else {
-		start = getnum(argv[2], &err);
-		length = getnum(argv[3], &err);
-		if (argc >= 5) {
-			if (strcmp(argv[4], "autorepair") != 0) {
-				fprintf(stderr, "%s: Invalid mode argument \"%s\"\n", prg, argv[4]);
-				exit_err = 9;
-				goto exitHere;
-			}
-
-			repair = AUTO_REPAIR;
-		}
-	}
-
-	if (err) {
-		fprintf(stderr, "%s: Bad number: %s\n", prg, err);
-		exit_err = 4;
-		goto exitHere;
 	}
 
 	if (start > ((info->component_size * 512) / chunk_size)) {
