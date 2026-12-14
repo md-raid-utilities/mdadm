@@ -1019,6 +1019,74 @@ dev_t devnm2devid(char *devnm)
 }
 
 /**
+ * get_base_controller - Get device base controller.
+ *
+ * Works with "nvme", "scsi" and "ahci" controllers.
+ *
+ * @devname: The name of the device (e.g., "/dev/nvme0n1").
+ * @controller: Buffer to store the controller name.
+ * @controller_size: Size of the controller buffer.
+ *
+ * Returns true if the controller name was successfully retrieved, false otherwise.
+ */
+bool get_base_controller(const char *devname, char *controller, size_t controller_size)
+{
+	char sysfs_path[PATH_MAX];
+	char link[PATH_MAX];
+	const char *base;
+	const char *name;
+	ssize_t n;
+
+	if (!devname || !controller || controller_size == 0)
+		return false;
+
+	base = strrchr(devname, '/');
+	base = base ? base + 1 : devname;
+
+	snprintf(sysfs_path, sizeof(sysfs_path), "/sys/block/%s/device/subsystem", base);
+
+	n = readlink(sysfs_path, link, sizeof(link) - 1);
+	if (n < 0)
+		return false;
+
+	link[n] = '\0';
+
+	name = strrchr(link, '/');
+	name = name ? name + 1 : link;
+
+	if (snprintf(controller, controller_size, "%s", name) >= (int)controller_size)
+		return false;
+
+	return true;
+}
+
+/* Check whether a block device belongs to the NVMe subsystem. */
+bool is_nvme_device(const char *devname)
+{
+	char controller[32];
+
+	if (get_base_controller(devname, controller, sizeof(controller)) == false) {
+		pr_err("Failed to get base controller for device %s\n", devname);
+		return false;
+	}
+
+	return strcmp(controller, "nvme") == 0 || strcmp(controller, "nvme-subsystem") == 0;
+}
+
+/* Check whether a block device belongs to the SATA(AHCI, SCSI) subsystem. */
+bool is_sata_device(const char *devname)
+{
+	char controller[32];
+
+	if (get_base_controller(devname, controller, sizeof(controller)) == false) {
+		pr_err("Failed to get base controller for device %s\n", devname);
+		return false;
+	}
+
+	return strcmp(controller, "ahci") == 0 || strcmp(controller, "scsi") == 0;
+}
+
+/**
  * is_devname_numbered() - helper for numbered devname verification.
  * @devname: path or name to check.
  * @pref: expected devname prefix.
@@ -1156,14 +1224,17 @@ int dev_open(char *dev, int flags)
 	return fd;
 }
 
-int open_dev_flags(char *devnm, int flags)
+int open_dev_by_devid(dev_t devid, int flags)
 {
-	dev_t devid;
 	char buf[20];
 
-	devid = devnm2devid(devnm);
-	sprintf(buf, "%d:%d", major(devid), minor(devid));
+	snprintf(buf, sizeof(buf), "%d:%d", major(devid), minor(devid));
 	return dev_open(buf, flags);
+}
+
+int open_dev_flags(char *devnm, int flags)
+{
+	return open_dev_by_devid(devnm2devid(devnm), flags);
 }
 
 int open_dev(char *devnm)
