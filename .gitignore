@@ -1,9 +1,9 @@
 /*.o
-/*.man
 /*-stamp
 /mdadm
 /man/mdadm.8
 /man/mdadm.conf.5
+/man/*.man
 /systemd/mdadm-grow-continue@.service
 /systemd/mdadm-last-resort@.service
 /systemd/mdadm.shutdown
