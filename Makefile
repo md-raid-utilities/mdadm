@@ -31,7 +31,7 @@
 include make.tmpl
 
 # Directories that have something to build.
-SUBDIRS = udev
+SUBDIRS = udev systemd
 CLEAN_SUBDIRS = $(SUBDIRS)
 
 # define "CXFLAGS" to give extra flags to CC.
@@ -113,7 +113,6 @@ BACKUP_DIR = /var/lib/mdadm
 MDMON_DIR = $(RUN_DIR)
 # place for autoreplace cookies
 FAILED_SLOTS_DIR = $(RUN_DIR)/failed-slots
-SYSTEMD_DIR=/lib/systemd/system
 
 COROSYNC:=$(shell $(PKG_CONFIG) --exists corosync || echo -DNO_COROSYNC)
 DLM:=$(shell $(PKG_CONFIG) --exists libdlm || echo -DNO_DLM)
@@ -176,12 +175,6 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 	platform-intel.o probe_roms.o crc32c.o drive_encryption.o
 
 MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
-
-SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.timer \
-		mdadm-last-resort@.service mdadm-grow-continue@.service \
-		mdcheck_start.timer mdcheck_start.service \
-		mdcheck_continue.timer mdcheck_continue.service \
-		mdmonitor-oneshot.timer mdmonitor-oneshot.service
 
 MANPAGES = mdadm.8 mdadm.conf.5 md.4 mdmon.8
 MANPAGES4 = $(filter %.4,$(MANPAGES))
@@ -279,17 +272,8 @@ install-man: $(MANPAGES:%=man/%)
 install-udev:
 	$(MAKE) -C udev install
 
-install-systemd: systemd/mdmon@.service
-	@for file in $(SYSTEMD_UNITS); \
-	do sed -e 's,@BINDIR@,$(BINDIR),g;s,@MISCDIR@,$(MISCDIR),g' systemd/$$file > .install.tmp.2 && \
-	   $(INSTALL) -D -m 644 .install.tmp.2 $(DESTDIR)$(SYSTEMD_DIR)/$$file ; \
-	   rm -f .install.tmp.2; \
-	done
-	@for file in mdadm.shutdown ; \
-	do sed -e 's,@BINDIR@,$(BINDIR),g' systemd/$$file > .install.tmp.3 && \
-	   $(INSTALL) -D -m 755  .install.tmp.3 $(DESTDIR)$(SYSTEMD_DIR)-shutdown/$$file ; \
-	   rm -f .install.tmp.3; \
-	done
+install-systemd:
+	$(MAKE) -C systemd install
 	@for file in mdcheck ; \
 	do sed -e 's,@BINDIR@,$(BINDIR),g' misc/$$file > .install.tmp.4 && \
 	   $(INSTALL) -D -m 755  .install.tmp.4 $(DESTDIR)$(MISCDIR)/$$file ; \
@@ -319,8 +303,7 @@ uninstall: uninstall-udev
 	rm -f $(MANPAGES4:%=$(DESTDIR)$(MAN4DIR)/%)
 	rm -f $(MANPAGES5:%=$(DESTDIR)$(MAN5DIR)/%)
 	rm -f $(MANPAGES8:%=$(DESTDIR)$(MAN8DIR)/%)
-	rm -f $(SYSTEMD_UNITS:%=$(DESTDIR)$(SYSTEMD_DIR)/%)
-	rm -f $(DESTDIR)$(SYSTEMD_DIR)-shutdown/mdadm.shutdown
+	$(MAKE) -C systemd uninstall
 	rm -f $(DESTDIR)$(MISCDIR)/mdcheck
 	rm -f $(DESTDIR)$(BINDIR)/mdadm-testsuite
 	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
