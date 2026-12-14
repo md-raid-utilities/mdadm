@@ -1,0 +1,32 @@
+#
+# Settings shared by the mdadm makefiles.
+#
+# The top-level Makefile includes this file.
+# Keep here only settings that belong to the build as a whole;
+# settings that belong to a single directory live in that directory's
+# Makefile.
+#
+
+INSTALL    ?= /usr/bin/install
+DESTDIR    ?=
+BINDIR     ?= /sbin
+PKG_CONFIG ?= pkg-config
+
+# Build paths and the values substituted into the templates.
+SYSCONFDIR   ?= /etc
+CONFFILE     ?= $(SYSCONFDIR)/mdadm.conf
+CONFFILE2    ?= $(SYSCONFDIR)/mdadm/mdadm.conf
+RUN_DIR      ?= /run/mdadm
+MAP_DIR      ?= $(RUN_DIR)
+MAP_FILE     ?= map
+MAP_PATH     ?= $(MAP_DIR)/$(MAP_FILE)
+MISCDIR      ?= /usr/share/mdadm
+LIB_DIR      ?= /usr/libexec/mdadm
+TESTSDIR     ?= $(MISCDIR)/testsuite
+TESTSEXECDIR ?= $(LIB_DIR)/testsuite
+
+ifdef DEFAULT_OLD_METADATA
+DEFAULT_METADATA ?= 0.90
+else
+DEFAULT_METADATA ?= 1.2
+endif
