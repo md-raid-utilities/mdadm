@@ -6,7 +6,7 @@
  * Copyright (C) 2005 Neil Brown <neilb@suse.com>
  */
 
-/* See documentation/bitmap.md */
+/* See doc/bitmap.md */
 
 #ifndef BITMAP_H
 #define BITMAP_H 1
