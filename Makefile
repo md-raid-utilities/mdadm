@@ -28,6 +28,8 @@
 #           Australia
 #
 
+include make.tmpl
+
 # define "CXFLAGS" to give extra flags to CC.
 # e.g.  make CXFLAGS=-O to optimise
 CXFLAGS ?=-O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE
@@ -92,37 +94,22 @@ CPPFLAGS += -DDEBIAN
 endif
 ifdef DEFAULT_OLD_METADATA
  CPPFLAGS += -DDEFAULT_OLD_METADATA
- DEFAULT_METADATA=0.90
-else
- DEFAULT_METADATA=1.2
 endif
 CPPFLAGS += -DBINDIR=\"$(BINDIR)\"
 
-PKG_CONFIG ?= pkg-config
-
-SYSCONFDIR = /etc
-CONFFILE = $(SYSCONFDIR)/mdadm.conf
-CONFFILE2 = $(SYSCONFDIR)/mdadm/mdadm.conf
 MAILCMD =/usr/sbin/sendmail -t
 CONFFILEFLAGS = -DCONFFILE=\"$(CONFFILE)\" -DCONFFILE2=\"$(CONFFILE2)\"
 # Both MAP_DIR and MDMON_DIR should be somewhere that persists across the
 # pivotroot from early boot to late boot.
 # /run is best, but for distros that don't support that.
 # /dev can work, in which case you probably want /dev/.mdadm
-RUN_DIR=/run/mdadm
 CHECK_RUN_DIR=1
-MAP_DIR=$(RUN_DIR)
-MAP_FILE = map
-MAP_PATH = $(MAP_DIR)/$(MAP_FILE)
 # Reshape backup file links must survive a reboot.
 BACKUP_DIR = /var/lib/mdadm
 MDMON_DIR = $(RUN_DIR)
 # place for autoreplace cookies
 FAILED_SLOTS_DIR = $(RUN_DIR)/failed-slots
 SYSTEMD_DIR=/lib/systemd/system
-LIB_DIR=/usr/libexec/mdadm
-TESTSDIR = $(MISCDIR)/testsuite
-TESTSEXECDIR = $(LIB_DIR)/testsuite
 
 COROSYNC:=$(shell $(PKG_CONFIG) --exists corosync || echo -DNO_COROSYNC)
 DLM:=$(shell $(PKG_CONFIG) --exists libdlm || echo -DNO_DLM)
@@ -157,14 +144,10 @@ ifeq (, $(findstring -DNO_LIBUDEV,  $(CXFLAGS)))
 	LDLIBS += -ludev
 endif
 
-INSTALL = /usr/bin/install
-DESTDIR =
-BINDIR  = /sbin
 MANDIR  = /usr/share/man
 MAN4DIR = $(MANDIR)/man4
 MAN5DIR = $(MANDIR)/man5
 MAN8DIR = $(MANDIR)/man8
-MISCDIR = /usr/share/mdadm
 
 UDEVDIR := $(shell $(PKG_CONFIG) --variable=udevdir udev 2>/dev/null)
 ifndef UDEVDIR
