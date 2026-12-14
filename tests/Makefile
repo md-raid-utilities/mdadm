@@ -5,7 +5,7 @@
 include ../make.tmpl
 
 TESTFILES = $(patsubst ./%,%,$(shell find . -type f | sort))
-TESTFILES := $(filter-out Makefile,$(TESTFILES))
+TESTFILES := $(filter-out Makefile clustered/%,$(TESTFILES))
 TESTDIR = $(DESTDIR)$(TESTSDIR)/tests
 TESTFILES_DEST = $(TESTFILES:%=$(TESTDIR)/%)
 
