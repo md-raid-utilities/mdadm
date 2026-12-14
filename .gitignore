@@ -4,6 +4,9 @@
 /mdadm
 /man/mdadm.8
 /man/mdadm.conf.5
+/udev/63-md-raid-arrays.rules
+/udev/64-md-raid-assembly.rules
+/udev/69-md-clustered-confirm-device.rules
 /mdadm.udeb
 /mdassemble
 /mdmon
