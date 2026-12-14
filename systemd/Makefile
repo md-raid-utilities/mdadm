@@ -18,10 +18,12 @@ GENERATED = $(GEN_SYSTEMD_UNITS) mdadm.shutdown
 
 all: $(GENERATED)
 
+$(GEN_SYSTEMD_UNITS): .subst-BINDIR .subst-MISCDIR
+
 %.service: %.service.in
 	sed -e 's,@BINDIR@,$(BINDIR),g;s,@MISCDIR@,$(MISCDIR),g' $< > $@
 
-mdadm.shutdown: mdadm.shutdown.in
+mdadm.shutdown: mdadm.shutdown.in .subst-BINDIR
 	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 	chmod +x $@
 
@@ -34,4 +36,4 @@ uninstall:
 	rm -f $(DESTDIR)$(SYSTEMD_DIR)-shutdown/mdadm.shutdown
 
 clean:
-	rm -f $(GENERATED)
+	rm -f $(GENERATED) .subst-BINDIR .subst-MISCDIR

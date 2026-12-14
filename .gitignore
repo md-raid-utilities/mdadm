@@ -4,8 +4,10 @@
 /man/mdadm.8
 /man/mdadm.conf.5
 /man/*.man
+/man/.subst-*
 /misc/mdcheck
 /misc/mdadm-testsuite
+/misc/.subst-*
 /systemd/mdadm-grow-continue@.service
 /systemd/mdadm-last-resort@.service
 /systemd/mdadm.shutdown
@@ -14,9 +16,11 @@
 /systemd/mdmon@.service
 /systemd/mdmonitor-oneshot.service
 /systemd/mdmonitor.service
+/systemd/.subst-*
 /udev/63-md-raid-arrays.rules
 /udev/64-md-raid-assembly.rules
 /udev/69-md-clustered-confirm-device.rules
+/udev/.subst-*
 /mdadm.udeb
 /mdassemble
 /mdmon

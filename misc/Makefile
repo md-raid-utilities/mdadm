@@ -11,11 +11,11 @@ GENERATED = mdcheck mdadm-testsuite
 
 all: $(GENERATED)
 
-mdcheck: mdcheck.in
+mdcheck: mdcheck.in .subst-BINDIR
 	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 	chmod +x $@
 
-mdadm-testsuite: mdadm-testsuite.in
+mdadm-testsuite: mdadm-testsuite.in .subst-TESTSDIR .subst-TESTSEXECDIR
 	sed -e 's,@TESTSDIR@,$(TESTSDIR),g;s,@TESTSEXECDIR@,$(TESTSEXECDIR),g' $< > $@
 	chmod +x $@
 
@@ -36,4 +36,4 @@ uninstall-testsuite:
 	rm -f $(DESTDIR)$(BINDIR)/mdadm-testsuite
 
 clean:
-	rm -f $(GENERATED)
+	rm -f $(GENERATED) .subst-BINDIR .subst-TESTSDIR .subst-TESTSEXECDIR
