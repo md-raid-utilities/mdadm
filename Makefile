@@ -32,7 +32,8 @@ include make.tmpl
 
 # Directories that have something to build.
 SUBDIRS = udev systemd man misc
-CLEAN_SUBDIRS = $(SUBDIRS)
+# tests has no build step, but clean descends into it as well.
+CLEAN_SUBDIRS = $(SUBDIRS) tests
 
 # define "CXFLAGS" to give extra flags to CC.
 # e.g.  make CXFLAGS=-O to optimise
@@ -175,7 +176,7 @@ ALL_TARGETS = $(addprefix all-,$(SUBDIRS))
 CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 
 .PHONY: all man check_rundir everything everything-test \
-	install install-static install-man install-udev install-systemd install-bin \
+	install install-static install-man install-udev install-systemd install-bin install-testsuite \
 	uninstall uninstall-udev test clean dist testdist udev-rules \
 	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
@@ -250,11 +251,7 @@ install-bin: mdadm mdmon
 
 install-testsuite: swap_super raid6check
 	$(INSTALL) -d $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
-	@for file in $$(find tests -type f | sort); do \
-	   $(ECHO) $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	   $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	done
-	$(INSTALL) -D -m 755 test $(DESTDIR)$(TESTSDIR)/test
+	$(MAKE) -C tests install
 	$(INSTALL) -D -m 755 swap_super $(DESTDIR)$(TESTSEXECDIR)/swap_super
 	$(INSTALL) -D -m 755 raid6check $(DESTDIR)$(TESTSEXECDIR)/raid6check
 	ln -sfr $(DESTDIR)$(TESTSEXECDIR)/raid6check $(DESTDIR)$(TESTSDIR)/raid6check
@@ -266,7 +263,7 @@ uninstall: uninstall-udev
 	$(MAKE) -C systemd uninstall
 	$(MAKE) -C misc uninstall-mdcheck
 	$(MAKE) -C misc uninstall-testsuite
-	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
+	$(MAKE) -C tests uninstall
 
 uninstall-udev:
 	$(MAKE) -C udev uninstall
