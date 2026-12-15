@@ -235,13 +235,16 @@ sha1.o : sha1.c sha1.h md5.h
 
 install : install-bin install-man install-udev
 
-install-man:
+# Wait for the directory build first so that the build and the install
+# from a directory do not run at the same time when a parallel
+# "make all install-..." asks for both.
+install-man: all-man
 	$(MAKE) -C man install
 
-install-udev:
+install-udev: all-udev
 	$(MAKE) -C udev install
 
-install-systemd:
+install-systemd: all-systemd all-misc
 	$(MAKE) -C systemd install
 	$(MAKE) -C misc install-mdcheck
 
@@ -249,7 +252,7 @@ install-bin: mdadm mdmon
 	$(INSTALL) -D $(STRIP) -m 755 mdadm $(DESTDIR)$(BINDIR)/mdadm
 	$(INSTALL) -D $(STRIP) -m 755 mdmon $(DESTDIR)$(BINDIR)/mdmon
 
-install-testsuite: swap_super raid6check
+install-testsuite: all-misc swap_super raid6check
 	$(INSTALL) -d $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
 	$(MAKE) -C tests install
 	$(INSTALL) -D -m 755 swap_super $(DESTDIR)$(TESTSEXECDIR)/swap_super
