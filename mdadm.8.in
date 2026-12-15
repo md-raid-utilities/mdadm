@@ -1325,6 +1325,8 @@ If a device appears to have recently been part of the array
 in the next point.
 If that fails or the device was never part of the array, the device is
 added as a hot-spare.
+Re\-adding is only supported with native metadata; with external metadata
+the device is always added as a spare.
 If the array is degraded, it will immediately start to rebuild data
 onto that spare.
 
@@ -1488,6 +1490,15 @@ where possible.
 .BR \-\-nofailfast
 Subsequent devices that are re\-added will be re\-added without
 the 'failfast' flag set.
+
+.TP
+.BR \-o ", " \-\-readonly
+mark array as readonly.
+
+.TP
+.B \-\-force
+Allow adding a device larger than 4 TiB to a v0.90 array.  When removing a
+device, retry for up to 5 seconds while the device is busy.
 
 .P
 Each of these options requires that the first device listed is the array

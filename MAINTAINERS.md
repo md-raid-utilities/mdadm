@@ -21,3 +21,12 @@ between kernel.org and Github.
 | Mariusz Tkaczyk | <mtkaczyk@kernel.org> |
 | Song Liu | <song@kernel.org> |
 | Yu Kuai | <yukuai@kernel.org> |
+
+## Security contacts
+Reach this team to privately report a security vulnerability, see
+[SECURITY.md](SECURITY.md). Use the public keys below to send an encrypted email.
+
+| Name | Email address | PGP key fingerprint |
+|------|---------------|---------------------|
+| Mariusz Tkaczyk | <mtkaczyk@kernel.org> | [EED8 4966 493A EEAF 4B46 6F69 6F9E 3E9D 4EDE BB11](https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xEED84966493AEEAF4B466F696F9E3E9D4EDEBB11) |
+| Martin Wilck | <mwilck@suse.com> | [750E AD4B 2EDE B1A5 45D4 F5F4 67C5 86E6 8556 9754](https://keys.openpgp.org/search?q=750EAD4B2EDEB1A545D4F5F467C586E685569754) |
