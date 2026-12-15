@@ -496,19 +496,36 @@ static void examine_super1(struct supertype *st, char *homehost)
 	}
 }
 
+/**
+ * get_array_name() - Get array name from superblock.
+ * @sb: superblock to read the name from.
+ * @name: buffer for the name, one byte bigger than set_name.
+ *
+ * Not allowed characters are replaced. set_name is not NULL terminated if all bytes
+ * are used, @name is always terminated.
+ */
+static void get_array_name(const struct mdp_superblock_1 *sb, char *name)
+{
+	memcpy(name, sb->set_name, sizeof(sb->set_name));
+	name[sizeof(sb->set_name)] = '\0';
+	sanitize_md_name(name);
+}
+
 static void brief_examine_super1(struct supertype *st, int verbose)
 {
 	struct mdp_superblock_1 *sb = st->sb;
 	int i;
 	unsigned long long sb_offset;
 	char *nm;
+	char name[sizeof(sb->set_name) + 1];
 	char *c = map_num(pers, __le32_to_cpu(sb->level));
 
-	nm = strchr(sb->set_name, ':');
+	get_array_name(sb, name);
+	nm = strchr(name, ':');
 	if (nm)
 		nm++;
-	else if (sb->set_name[0])
-		nm = sb->set_name;
+	else if (name[0])
+		nm = name;
 	else
 		nm = NULL;
 
@@ -541,19 +558,15 @@ static void export_examine_super1(struct supertype *st)
 {
 	struct mdp_superblock_1 *sb = st->sb;
 	int i;
-	int len = 32;
+	char name[sizeof(sb->set_name) + 1];
 	int layout;
 	char *c = map_num(pers, __le32_to_cpu(sb->level));
 
 	printf("MD_LEVEL=%s\n", c ? c : "unknown");
 	printf("MD_DEVICES=%d\n", __le32_to_cpu(sb->raid_disks));
-	for (i = 0; i < 32; i++)
-		if (sb->set_name[i] == '\n' || sb->set_name[i] == '\0') {
-			len = i;
-			break;
-		}
-	if (len)
-		printf("MD_NAME=%.*s\n", len, sb->set_name);
+	get_array_name(sb, name);
+	if (name[0])
+		printf("MD_NAME=%s\n", name);
 	if (__le32_to_cpu(sb->level) > 0) {
 		int ddsks = 0, ddsks_denom = 1;
 		switch(__le32_to_cpu(sb->level)) {
@@ -774,16 +787,11 @@ static void brief_detail_super1(struct supertype *st, char *subarray)
 static void export_detail_super1(struct supertype *st)
 {
 	struct mdp_superblock_1 *sb = st->sb;
-	int i;
-	int len = 32;
+	char name[sizeof(sb->set_name) + 1];
 
-	for (i = 0; i < 32; i++)
-		if (sb->set_name[i] == '\n' || sb->set_name[i] == '\0') {
-			len = i;
-			break;
-		}
-	if (len)
-		printf("MD_NAME=%.*s\n", len, sb->set_name);
+	get_array_name(sb, name);
+	if (name[0])
+		printf("MD_NAME=%s\n", name);
 }
 
 static int examine_badblocks_super1(struct supertype *st, int fd, char *devname)
@@ -1004,8 +1012,7 @@ static void getinfo_super1(struct supertype *st, struct mdinfo *info, char *map)
 
 	memcpy(info->uuid, sb->set_uuid, 16);
 
-	strncpy(info->name, sb->set_name, 32);
-	info->name[32] = 0;
+	get_array_name(sb, info->name);
 
 	if ((__le32_to_cpu(sb->feature_map)&MD_FEATURE_REPLACEMENT)) {
 		info->disk.state &= ~(1 << MD_DISK_SYNC);

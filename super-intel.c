@@ -2308,13 +2308,11 @@ static void brief_examine_subarrays_imsm(struct supertype *st, int verbose)
 	getinfo_super_imsm(st, &info, NULL);
 	fname_from_uuid(&info, nbuf);
 	for (i = 0; i < super->anchor->num_raid_devs; i++) {
-		struct imsm_dev *dev = get_imsm_dev(super, i);
-
 		super->current_vol = i;
 		getinfo_super_imsm(st, &info, NULL);
 		fname_from_uuid(&info, nbuf1);
-		printf("ARRAY " DEV_MD_DIR "%.16s container=%s member=%d UUID=%s\n",
-		       dev->volume, nbuf + 5, i, nbuf1 + 5);
+		printf("ARRAY " DEV_MD_DIR "%s container=%s member=%d UUID=%s\n",
+		       info.name, nbuf + 5, i, nbuf1 + 5);
 	}
 }
 
@@ -3579,6 +3577,21 @@ static unsigned long long get_ppl_sector(struct intel_super *super, int dev_idx)
 	       (num_data_stripes(map) * map->blocks_per_strip);
 }
 
+/**
+ * imsm_get_volume_name() - Get volume name from metadata.
+ * @dev: volume to read the name from.
+ * @name: buffer for the name, one byte bigger than &MAX_RAID_SERIAL_LEN.
+ *
+ * Not allowed characters are replaced. Volume is not NULL terminated if all bytes
+ * are used, @name is always terminated.
+ */
+static void imsm_get_volume_name(const struct imsm_dev *dev, char *name)
+{
+	memcpy(name, dev->volume, MAX_RAID_SERIAL_LEN);
+	name[MAX_RAID_SERIAL_LEN] = '\0';
+	sanitize_md_name(name);
+}
+
 static void getinfo_super_imsm_volume(struct supertype *st, struct mdinfo *info, char *dmap)
 {
 	struct intel_super *super = st->sb;
@@ -3763,8 +3776,7 @@ static void getinfo_super_imsm_volume(struct supertype *st, struct mdinfo *info,
 		}
 	}
 
-	strncpy(info->name, (char *) dev->volume, MAX_RAID_SERIAL_LEN);
-	info->name[MAX_RAID_SERIAL_LEN] = 0;
+	imsm_get_volume_name(dev, info->name);
 
 	info->array.major_version = -1;
 	info->array.minor_version = -2;
@@ -13217,10 +13229,13 @@ abort:
  ******************************************************************************/
 static int is_vol_to_setup_bitmap(struct mdinfo *info, struct imsm_dev *dev)
 {
+	char name[MAX_RAID_SERIAL_LEN + 1];
+
 	if (!dev || !info)
 		return -1;
 
-	if ((strcmp((char *)dev->volume, info->name) == 0) &&
+	imsm_get_volume_name(dev, name);
+	if ((strcmp(name, info->name) == 0) &&
 	    (dev->rwh_policy == RWH_BITMAP))
 		return -1;
 

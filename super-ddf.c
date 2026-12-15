@@ -2272,6 +2272,7 @@ static void _ddf_array_name(char *name, const struct ddf_super *ddf, int i)
 	for(j = 0; j < 16; j++)
 		if (name[j] == ' ')
 			name[j] = 0;
+	sanitize_md_name(name);
 }
 
 static void getinfo_super_ddf_bvd(struct supertype *st, struct mdinfo *info, char *map)
