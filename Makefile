@@ -28,6 +28,13 @@
 #           Australia
 #
 
+include make.tmpl
+
+# Directories that have something to build.
+SUBDIRS = udev systemd man misc
+# tests has no build step, but clean descends into it as well.
+CLEAN_SUBDIRS = $(SUBDIRS) tests
+
 # define "CXFLAGS" to give extra flags to CC.
 # e.g.  make CXFLAGS=-O to optimise
 CXFLAGS ?=-O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE
@@ -92,37 +99,21 @@ CPPFLAGS += -DDEBIAN
 endif
 ifdef DEFAULT_OLD_METADATA
  CPPFLAGS += -DDEFAULT_OLD_METADATA
- DEFAULT_METADATA=0.90
-else
- DEFAULT_METADATA=1.2
 endif
 CPPFLAGS += -DBINDIR=\"$(BINDIR)\"
 
-PKG_CONFIG ?= pkg-config
-
-SYSCONFDIR = /etc
-CONFFILE = $(SYSCONFDIR)/mdadm.conf
-CONFFILE2 = $(SYSCONFDIR)/mdadm/mdadm.conf
 MAILCMD =/usr/sbin/sendmail -t
 CONFFILEFLAGS = -DCONFFILE=\"$(CONFFILE)\" -DCONFFILE2=\"$(CONFFILE2)\"
 # Both MAP_DIR and MDMON_DIR should be somewhere that persists across the
 # pivotroot from early boot to late boot.
 # /run is best, but for distros that don't support that.
 # /dev can work, in which case you probably want /dev/.mdadm
-RUN_DIR=/run/mdadm
 CHECK_RUN_DIR=1
-MAP_DIR=$(RUN_DIR)
-MAP_FILE = map
-MAP_PATH = $(MAP_DIR)/$(MAP_FILE)
 # Reshape backup file links must survive a reboot.
 BACKUP_DIR = /var/lib/mdadm
 MDMON_DIR = $(RUN_DIR)
 # place for autoreplace cookies
 FAILED_SLOTS_DIR = $(RUN_DIR)/failed-slots
-SYSTEMD_DIR=/lib/systemd/system
-LIB_DIR=/usr/libexec/mdadm
-TESTSDIR = $(MISCDIR)/testsuite
-TESTSEXECDIR = $(LIB_DIR)/testsuite
 
 COROSYNC:=$(shell $(PKG_CONFIG) --exists corosync || echo -DNO_COROSYNC)
 DLM:=$(shell $(PKG_CONFIG) --exists libdlm || echo -DNO_DLM)
@@ -140,6 +131,23 @@ DDATE = $(if $(VERS_DATE),-DVERS_DATE="\"$(VERS_DATE)\"",)
 DEXTRAVERSION = $(if $(EXTRAVERSION),-DEXTRAVERSION="\" - $(EXTRAVERSION)\"",)
 CFLAGS += $(DVERS) $(DDATE) $(DEXTRAVERSION)
 
+# The values above that end up in the programs as preprocessor
+# defines, each one stamped in .subst-NAME by the rule in make.tmpl.
+# The list holds make variable names. A value can reach the sources
+# under a different name: MAILCMD arrives as the Sendmail define.
+# VERSION and VERS_DATE are not settings but follow the git state, so
+# their stamps change whenever HEAD moves and ReadMe.o picks up the
+# new version string.
+#
+# The whole set is used by the targets that compile every source in a
+# single command and by clean; an object file depends only on the
+# stamps of the values it really uses, see "The compiled-in values"
+# below.
+SUBST_VARS = BINDIR CONFFILE CONFFILE2 MAP_DIR MAP_FILE BACKUP_DIR \
+	     MDMON_DIR FAILED_SLOTS_DIR MAILCMD DEBIAN DEFAULT_OLD_METADATA \
+	     EXTRAVERSION VERSION VERS_DATE
+SUBST_STAMPS = $(SUBST_VARS:%=.subst-%)
+
 # The glibc TLS ABI requires applications that call clone(2) to set up
 # TLS data structures, use pthreads until mdmon implements this support
 USE_PTHREADS = 1
@@ -155,20 +163,6 @@ LDLIBS = -ldl
 # To explicitly disable libudev, set -DNO_LIBUDEV in CXFLAGS
 ifeq (, $(findstring -DNO_LIBUDEV,  $(CXFLAGS)))
 	LDLIBS += -ludev
-endif
-
-INSTALL = /usr/bin/install
-DESTDIR =
-BINDIR  = /sbin
-MANDIR  = /usr/share/man
-MAN4DIR = $(MANDIR)/man4
-MAN5DIR = $(MANDIR)/man5
-MAN8DIR = $(MANDIR)/man8
-MISCDIR = /usr/share/mdadm
-
-UDEVDIR := $(shell $(PKG_CONFIG) --variable=udevdir udev 2>/dev/null)
-ifndef UDEVDIR
- UDEVDIR = /lib/udev
 endif
 
 OBJS = mdadm.o config.o policy.o mdstat.o  ReadMe.o uuid.o util.o maps.o lib.o udev.o \
@@ -195,20 +189,23 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 
 MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 
-UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
-		69-md-clustered-confirm-device.rules
-SYSTEMD_UNITS = mdmon@.service mdmonitor.service mdadm-last-resort@.timer \
-		mdadm-last-resort@.service mdadm-grow-continue@.service \
-		mdcheck_start.timer mdcheck_start.service \
-		mdcheck_continue.timer mdcheck_continue.service \
-		mdmonitor-oneshot.timer mdmonitor-oneshot.service
+ALL_TARGETS = $(addprefix all-,$(SUBDIRS))
+CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 
 .PHONY: all man check_rundir everything everything-test \
-	install install-static install-man install-udev install-systemd install-bin \
-	uninstall uninstall-udev test clean dist testdist udev-rules
+	install install-static install-man install-udev install-systemd install-bin install-testsuite \
+	uninstall uninstall-udev test clean dist testdist udev-rules \
+	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
-all : mdadm mdmon udev-rules
-man : mdadm.man md.man mdadm.conf.man mdmon.man raid6check.man
+all : mdadm mdmon $(ALL_TARGETS)
+
+# Ordered after all-man so that a parallel "make everything" does not run
+# two sub-makes in man/ at the same time.
+man: all-man
+	$(MAKE) -C man/ man
+
+$(ALL_TARGETS):
+	$(MAKE) -C $(@:all-%=%) all
 
 udev-rules:
 	$(MAKE) -C udev all
@@ -231,13 +228,13 @@ everything-test: all swap_super \
 mdadm : $(OBJS) | check_rundir
 	$(CC) $(CFLAGS) $(LDFLAGS) -o mdadm $(OBJS) $(LDLIBS)
 
-mdadm.Os : $(SRCS) $(INCL)
+mdadm.Os : $(SRCS) $(INCL) $(SUBST_STAMPS)
 	$(CC) -o mdadm.Os $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) -DHAVE_STDINT_H -Os $(SRCS) $(LDLIBS)
 
-mdadm.O2 : $(SRCS) $(INCL) mdmon.O2
+mdadm.O2 : $(SRCS) $(INCL) mdmon.O2 $(SUBST_STAMPS)
 	$(CC) -o mdadm.O2 $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) -DHAVE_STDINT_H -O2 $(SRCS) $(LDLIBS)
 
-mdmon.O2 : $(MON_SRCS) $(INCL) mdmon.h
+mdmon.O2 : $(MON_SRCS) $(INCL) mdmon.h $(SUBST_STAMPS)
 	$(CC) -o mdmon.O2 $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $(MON_LDFLAGS) -DHAVE_STDINT_H -O2 $(MON_SRCS) $(LDLIBS)
 
 mdmon : $(MON_OBJS) | check_rundir
@@ -247,105 +244,79 @@ msg.o: msg.c msg.h
 raid6check : raid6check.o mdadm.h $(CHECK_OBJS)
 	$(CC) $(CXFLAGS) $(LDFLAGS) -o raid6check raid6check.o $(CHECK_OBJS) -lrt
 
-mdadm.8 : mdadm.8.in
-	sed -e 's/{DEFAULT_METADATA}/$(DEFAULT_METADATA)/g' \
-	-e 's,{MAP_PATH},$(MAP_PATH),g' -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  mdadm.8.in > mdadm.8
-
-mdadm.conf.5 : mdadm.conf.5.in
-	sed -e 's,{CONFFILE},$(CONFFILE),g' \
-	-e 's,{CONFFILE2},$(CONFFILE2),g'  mdadm.conf.5.in > mdadm.conf.5
-
-mdadm.man : mdadm.8
-	man -l mdadm.8 > mdadm.man
-
-mdmon.man : mdmon.8
-	man -l mdmon.8 > mdmon.man
-
-md.man : md.4
-	man -l md.4 > md.man
-
-mdadm.conf.man : mdadm.conf.5
-	man -l mdadm.conf.5 > mdadm.conf.man
-
-raid6check.man : raid6check.8
-	man -l raid6check.8 > raid6check.man
-
 $(OBJS) : $(INCL) mdmon.h
 $(MON_OBJS) : $(INCL) mdmon.h
+
+# The compiled-in values. Each object depends on the stamps of the
+# values it uses, so that "make BINDIR=..." recompiles those objects
+# and leaves the rest alone. A value a source only tests for, such as
+# DEBIAN, counts as a use like any other. The headers only carry the
+# #ifndef fallbacks and do not count as a use. Keep the list in sync
+# when a source starts or stops using one of the values.
+policy.o util.o : .subst-BINDIR
+config.o : .subst-CONFFILE .subst-CONFFILE2
+mapfile.o : .subst-MAP_DIR .subst-MAP_FILE
+Grow.o : .subst-BACKUP_DIR
+mdmon.o mdmonitor.o msg.o util.o : .subst-MDMON_DIR
+policy.o : .subst-FAILED_SLOTS_DIR
+mdmonitor.o : .subst-MAILCMD		# MAILCMD is -DSendmail in the sources
+config.o : .subst-DEBIAN
+super0.o super1.o : .subst-DEFAULT_OLD_METADATA
+ReadMe.o : .subst-EXTRAVERSION .subst-VERSION .subst-VERS_DATE
 
 sha1.o : sha1.c sha1.h md5.h
 	$(CC) $(CFLAGS) -DHAVE_STDINT_H -o sha1.o -c sha1.c
 
 install : install-bin install-man install-udev
 
-install-man: mdadm.8 md.4 mdadm.conf.5 mdmon.8
-	$(INSTALL) -D -m 644 mdadm.8 $(DESTDIR)$(MAN8DIR)/mdadm.8
-	$(INSTALL) -D -m 644 mdmon.8 $(DESTDIR)$(MAN8DIR)/mdmon.8
-	$(INSTALL) -D -m 644 md.4 $(DESTDIR)$(MAN4DIR)/md.4
-	$(INSTALL) -D -m 644 mdadm.conf.5 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
+# Wait for the directory build first so that the build and the install
+# from a directory do not run at the same time when a parallel
+# "make all install-..." asks for both.
+install-man: all-man
+	$(MAKE) -C man install
 
-install-udev:
-	$(MAKE) -C udev install BINDIR="$(BINDIR)" DESTDIR="$(DESTDIR)" \
-		UDEVDIR="$(UDEVDIR)" INSTALL="$(INSTALL)"
+install-udev: all-udev
+	$(MAKE) -C udev install
 
-install-systemd: systemd/mdmon@.service
-	@for file in $(SYSTEMD_UNITS); \
-	do sed -e 's,BINDIR,$(BINDIR),g;s,MISCDIR,$(MISCDIR),g' systemd/$$file > .install.tmp.2 && \
-	   $(INSTALL) -D -m 644 .install.tmp.2 $(DESTDIR)$(SYSTEMD_DIR)/$$file ; \
-	   rm -f .install.tmp.2; \
-	done
-	@for file in mdadm.shutdown ; \
-	do sed -e 's,BINDIR,$(BINDIR),g' systemd/$$file > .install.tmp.3 && \
-	   $(INSTALL) -D -m 755  .install.tmp.3 $(DESTDIR)$(SYSTEMD_DIR)-shutdown/$$file ; \
-	   rm -f .install.tmp.3; \
-	done
-	@for file in mdcheck ; \
-	do sed -e 's,BINDIR,$(BINDIR),g' misc/$$file > .install.tmp.4 && \
-	   $(INSTALL) -D -m 755  .install.tmp.4 $(DESTDIR)$(MISCDIR)/$$file ; \
-	   rm -f .install.tmp.4; \
-	done
+install-systemd: all-systemd all-misc
+	$(MAKE) -C systemd install
+	$(MAKE) -C misc install-mdcheck
 
 install-bin: mdadm mdmon
 	$(INSTALL) -D $(STRIP) -m 755 mdadm $(DESTDIR)$(BINDIR)/mdadm
 	$(INSTALL) -D $(STRIP) -m 755 mdmon $(DESTDIR)$(BINDIR)/mdmon
 
-install-testsuite: swap_super raid6check
+install-testsuite: all-misc swap_super raid6check
 	$(INSTALL) -d $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
-	@for file in $$(find tests -type f | sort); do \
-	   $(ECHO) $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	   $(INSTALL) -D -m 644 $$file $(DESTDIR)$(TESTSDIR)/$$file ; \
-	done
-	$(INSTALL) -D -m 755 test $(DESTDIR)$(TESTSDIR)/test
+	$(MAKE) -C tests install
 	$(INSTALL) -D -m 755 swap_super $(DESTDIR)$(TESTSEXECDIR)/swap_super
 	$(INSTALL) -D -m 755 raid6check $(DESTDIR)$(TESTSEXECDIR)/raid6check
 	ln -sfr $(DESTDIR)$(TESTSEXECDIR)/raid6check $(DESTDIR)$(TESTSDIR)/raid6check
-	@sed -e 's,@TESTSDIR@,$(TESTSDIR),g;s,@TESTSEXECDIR@,$(TESTSEXECDIR),g' misc/mdadm-testsuite > .install.tmp.6
-	$(INSTALL) -D -m 755 .install.tmp.6 $(DESTDIR)$(BINDIR)/mdadm-testsuite
-	@rm -f .install.tmp.6
+	$(MAKE) -C misc install-testsuite
 
 uninstall: uninstall-udev
 	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
-	rm -f $(DESTDIR)$(MAN8DIR)/mdadm.8 $(DESTDIR)$(MAN8DIR)/mdmon.8 $(DESTDIR)$(MAN4DIR)/md.4 $(DESTDIR)$(MAN5DIR)/mdadm.conf.5
-	rm -f $(SYSTEMD_UNITS:%=$(DESTDIR)$(SYSTEMD_DIR)/%)
-	rm -f $(DESTDIR)$(SYSTEMD_DIR)-shutdown/mdadm.shutdown
-	rm -f $(DESTDIR)$(MISCDIR)/mdcheck
-	rm -f $(DESTDIR)$(BINDIR)/mdadm-testsuite
-	rm -rf $(DESTDIR)$(TESTSDIR) $(DESTDIR)$(TESTSEXECDIR)
+	$(MAKE) -C man uninstall
+	$(MAKE) -C systemd uninstall
+	$(MAKE) -C misc uninstall-mdcheck
+	$(MAKE) -C misc uninstall-testsuite
+	$(MAKE) -C tests uninstall
 
 uninstall-udev:
-	$(MAKE) -C udev uninstall DESTDIR="$(DESTDIR)" UDEVDIR="$(UDEVDIR)"
+	$(MAKE) -C udev uninstall
 
 test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"
 
-clean :
-	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core *.man \
+clean : $(CLEAN_TARGETS)
+	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core \
 	*.orig *.porig *.rej *.alt merge_file_* \
 	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
-	raid6check raid6check.o mdmon mdadm.8
+	raid6check raid6check.o $(SUBST_STAMPS)
 	rm -rf cov-int
-	$(MAKE) -C udev clean
+
+$(CLEAN_TARGETS):
+	$(MAKE) -C $(@:clean-%=%) clean
 
 dist : clean
 	./makedist

@@ -1,0 +1,48 @@
+#
+# Settings and rules shared by the mdadm makefiles.
+#
+# The top-level Makefile and every recursive Makefile include this file.
+# Keep here only settings and rules that belong to the build as a whole;
+# settings that belong to a single directory live in that directory's
+# Makefile.
+#
+
+INSTALL    ?= /usr/bin/install
+DESTDIR    ?=
+BINDIR     ?= /sbin
+PKG_CONFIG ?= pkg-config
+
+# Build paths and the values substituted into the templates.
+SYSCONFDIR   ?= /etc
+CONFFILE     ?= $(SYSCONFDIR)/mdadm.conf
+CONFFILE2    ?= $(SYSCONFDIR)/mdadm/mdadm.conf
+RUN_DIR      ?= /run/mdadm
+MAP_DIR      ?= $(RUN_DIR)
+MAP_FILE     ?= map
+MAP_PATH     ?= $(MAP_DIR)/$(MAP_FILE)
+MISCDIR      ?= /usr/share/mdadm
+LIB_DIR      ?= /usr/libexec/mdadm
+TESTSDIR     ?= $(MISCDIR)/testsuite
+TESTSEXECDIR ?= $(LIB_DIR)/testsuite
+
+ifdef DEFAULT_OLD_METADATA
+DEFAULT_METADATA ?= 0.90
+else
+DEFAULT_METADATA ?= 1.2
+endif
+
+# This file is included before the makefile's own targets, but the FORCE
+# target below must not become the default goal.
+.DEFAULT_GOAL := all
+
+# A value substituted into a template is not a file, so make has no
+# timestamp to compare it against and does not notice "make BINDIR=...".
+# Record each value in a stamp file of its own, rewritten only when the
+# value changes, and let a generated file depend on the stamps of the
+# tokens its template uses.
+.PHONY: FORCE
+
+FORCE:
+
+.subst-%: FORCE
+	@echo '$($*)' | cmp -s - $@ 2>/dev/null || echo '$($*)' > $@

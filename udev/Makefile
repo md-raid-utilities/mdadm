@@ -1,28 +1,32 @@
-INSTALL ?= /usr/bin/install
-DESTDIR ?=
-BINDIR ?= /sbin
-PKG_CONFIG ?= pkg-config
+#
+# mdadm udev rules
+#
 
-UDEVDIR := $(shell $(PKG_CONFIG) --variable=udevdir udev 2>/dev/null)
-ifndef UDEVDIR
- UDEVDIR = /lib/udev
+include ../make.tmpl
+
+UDEVDIR ?= $(shell $(PKG_CONFIG) --variable=udevdir udev 2>/dev/null)
+ifeq ($(strip $(UDEVDIR)),)
+UDEVDIR = /lib/udev
 endif
 
-UDEV_RULES = 01-md-raid-creating.rules 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
-	69-md-clustered-confirm-device.rules
+GEN_UDEV_RULES = 63-md-raid-arrays.rules 64-md-raid-assembly.rules \
+		69-md-clustered-confirm-device.rules
+UDEV_RULES = 01-md-raid-creating.rules $(GEN_UDEV_RULES)
 
 .PHONY: all install uninstall clean
 
-all: $(UDEV_RULES)
+all: $(GEN_UDEV_RULES)
+
+$(GEN_UDEV_RULES): .subst-BINDIR
 
 %.rules: %.rules.in
-	sed -e 's,BINDIR,$(BINDIR),g' $< > $@
+	sed -e 's,@BINDIR@,$(BINDIR),g' $< > $@
 
 install: $(UDEV_RULES)
-	$(INSTALL) -D -m 0644 -t $(DESTDIR)$(UDEVDIR)/rules.d $^
+	$(INSTALL) -D -m 644 -t $(DESTDIR)$(UDEVDIR)/rules.d $(UDEV_RULES)
 
 uninstall:
 	rm -f $(UDEV_RULES:%=$(DESTDIR)$(UDEVDIR)/rules.d/%)
 
 clean:
-	rm -f $(UDEV_RULES)
+	rm -f $(GEN_UDEV_RULES) .subst-BINDIR

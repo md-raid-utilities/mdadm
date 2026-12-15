@@ -8,7 +8,7 @@
 .SH NAME
 mdadm.conf \- configuration for management of Software RAID with mdadm
 .SH SYNOPSIS
-{CONFFILE}
+@CONFFILE@
 .SH DESCRIPTION
 .PP
 .I mdadm
@@ -658,36 +658,36 @@ and can usually be disabled safely on modern UEFI systems.
 
 .SH FILES
 
-.SS {CONFFILE}
+.SS @CONFFILE@
 
 The default config file location, used when
 .I mdadm
 is running without --config option.
 
-.SS {CONFFILE}.d
+.SS @CONFFILE@.d
 
 The default directory with config files. Used when
 .I mdadm
 is running without --config option, after successful reading of the
-.B {CONFFILE}
+.B @CONFFILE@
 default config file. Files in that directory
 are read in lexical order.
 
 
-.SS {CONFFILE2}
+.SS @CONFFILE2@
 
 Alternative config file that is read, when
 .I mdadm
 is running without --config option and the
-.B {CONFFILE}
+.B @CONFFILE@
 default config file was not opened successfully.
 
-.SS {CONFFILE2}.d
+.SS @CONFFILE2@.d
 
 The alternative directory with config files. Used when
 .I mdadm
 is runninng without --config option, after reading the
-.B {CONFFILE2}
+.B @CONFFILE2@
 alternative config file whether it was successful or not. Files in
 that directory are read in lexical order.
 

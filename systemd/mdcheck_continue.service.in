@@ -6,10 +6,12 @@
 #  (at your option) any later version.
 
 [Unit]
-Description=MD array scrubbing
-Wants=mdcheck_continue.timer
+Description=MD array scrubbing - continuation
 Documentation=man:mdadm(8)
 
 [Service]
 Type=simple
-ExecStart=MISCDIR/mdcheck --restart
+Environment="MDADM_CHECK_DURATION=6 hours"
+# mdcheck --start will continues previously started checks, and starts from
+# zero for arrays without a "Checked_$UUID" marker in /var/lib/mdcheck
+ExecStart=@MISCDIR@/mdcheck --start --duration ${MDADM_CHECK_DURATION}
