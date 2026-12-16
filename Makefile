@@ -48,59 +48,63 @@ CC := $(CROSS_COMPILE)gcc
 endif
 CXFLAGS ?= -ggdb
 CWFLAGS ?= -Wall -Werror -Wstrict-prototypes -Wextra -Wno-unused-parameter -Wformat -Wformat-security -Werror=format-security -fstack-protector-strong -fPIE -Warray-bounds
+# The flags below are appended with "override" because make drops a
+# plain "+=" for a command line variable. Without it "make CWFLAGS=..."
+# would build something different from the "make install" that reuses
+# the value from CONFIG_MK, see make.tmpl.
 ifdef WARN_UNUSED
-CWFLAGS += -Wp -O3
+override CWFLAGS += -Wp -O3
 endif
 
 ifeq ($(origin FALLTHROUGH), undefined)
 	FALLTHROUGH := $(shell $(CC) -Q --help=warnings 2>&1 | grep "implicit-fallthrough" | wc -l)
 	ifneq "$(FALLTHROUGH)"  "0"
-	CWFLAGS += -Wimplicit-fallthrough=0
+	override CWFLAGS += -Wimplicit-fallthrough=0
 	endif
 endif
 
 ifeq ($(origin FORMATOVERFLOW), undefined)
 	FORMATOVERFLOW := $(shell $(CC) -Q --help=warnings 2>&1 | grep "format-overflow" | wc -l)
 	ifneq "$(FORMATOVERFLOW)"  "0"
-	CWFLAGS += -Wformat-overflow
+	override CWFLAGS += -Wformat-overflow
 	endif
 endif
 
 ifeq ($(origin STRINGOPOVERFLOW), undefined)
 	STRINGOPOVERFLOW := $(shell $(CC) -Q --help=warnings 2>&1 | grep "stringop-overflow" | wc -l)
 	ifneq "$(STRINGOPOVERFLOW)"  "0"
-	CWFLAGS += -Wstringop-overflow
+	override CWFLAGS += -Wstringop-overflow
 	endif
 endif
 
 ifeq ($(origin NOSTRICTOVERFLOW), undefined)
 	NOSTRICTOVERFLOW := $(shell $(CC) -Q --help=warning 2>&1 | grep "strict-overflow" | wc -l)
 	ifneq "$(NOSTRICTOVERFLOW)"  "0"
-	CWFLAGS += -fno-strict-overflow
+	override CWFLAGS += -fno-strict-overflow
 	endif
 endif
 
 ifeq ($(origin NODELETENULLPOINTER), undefined)
 	NODELETENULLPOINTER := $(shell $(CC) -Q --help=optimizers 2>&1 | grep "delete-null-pointer-checks" | wc -l)
 	ifneq "$(NODELETENULLPOINTER)"  "0"
-	CWFLAGS += -fno-delete-null-pointer-checks
+	override CWFLAGS += -fno-delete-null-pointer-checks
 	endif
 endif
 
 ifeq ($(origin WRAPV), undefined)
 	WRAPV := $(shell $(CC) -Q --help=optimizers 2>&1 | grep "wrapv" | wc -l)
 	ifneq "$(WRAPV)"  "0"
-	CWFLAGS += -fwrapv
+	override CWFLAGS += -fwrapv
 	endif
 endif
 
 ifdef DEBIAN
-CPPFLAGS += -DDEBIAN
+override CPPFLAGS += -DDEBIAN
 endif
 ifdef DEFAULT_OLD_METADATA
- CPPFLAGS += -DDEFAULT_OLD_METADATA
+override CPPFLAGS += -DDEFAULT_OLD_METADATA
 endif
-CPPFLAGS += -DBINDIR=\"$(BINDIR)\"
+override CPPFLAGS += -DBINDIR=\"$(BINDIR)\"
 
 # These settings use "?=" to keep a value restored from CONFIG_MK,
 # which a plain "=" would discard. See make.tmpl.
