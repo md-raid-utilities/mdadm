@@ -48,72 +48,78 @@ CC := $(CROSS_COMPILE)gcc
 endif
 CXFLAGS ?= -ggdb
 CWFLAGS ?= -Wall -Werror -Wstrict-prototypes -Wextra -Wno-unused-parameter -Wformat -Wformat-security -Werror=format-security -fstack-protector-strong -fPIE -Warray-bounds
+# The flags below are appended with "override" because make drops a
+# plain "+=" for a command line variable. Without it "make CWFLAGS=..."
+# would build something different from the "make install" that reuses
+# the value from CONFIG_MK, see make.tmpl.
 ifdef WARN_UNUSED
-CWFLAGS += -Wp -O3
+override CWFLAGS += -Wp -O3
 endif
 
 ifeq ($(origin FALLTHROUGH), undefined)
 	FALLTHROUGH := $(shell $(CC) -Q --help=warnings 2>&1 | grep "implicit-fallthrough" | wc -l)
 	ifneq "$(FALLTHROUGH)"  "0"
-	CWFLAGS += -Wimplicit-fallthrough=0
+	override CWFLAGS += -Wimplicit-fallthrough=0
 	endif
 endif
 
 ifeq ($(origin FORMATOVERFLOW), undefined)
 	FORMATOVERFLOW := $(shell $(CC) -Q --help=warnings 2>&1 | grep "format-overflow" | wc -l)
 	ifneq "$(FORMATOVERFLOW)"  "0"
-	CWFLAGS += -Wformat-overflow
+	override CWFLAGS += -Wformat-overflow
 	endif
 endif
 
 ifeq ($(origin STRINGOPOVERFLOW), undefined)
 	STRINGOPOVERFLOW := $(shell $(CC) -Q --help=warnings 2>&1 | grep "stringop-overflow" | wc -l)
 	ifneq "$(STRINGOPOVERFLOW)"  "0"
-	CWFLAGS += -Wstringop-overflow
+	override CWFLAGS += -Wstringop-overflow
 	endif
 endif
 
 ifeq ($(origin NOSTRICTOVERFLOW), undefined)
 	NOSTRICTOVERFLOW := $(shell $(CC) -Q --help=warning 2>&1 | grep "strict-overflow" | wc -l)
 	ifneq "$(NOSTRICTOVERFLOW)"  "0"
-	CWFLAGS += -fno-strict-overflow
+	override CWFLAGS += -fno-strict-overflow
 	endif
 endif
 
 ifeq ($(origin NODELETENULLPOINTER), undefined)
 	NODELETENULLPOINTER := $(shell $(CC) -Q --help=optimizers 2>&1 | grep "delete-null-pointer-checks" | wc -l)
 	ifneq "$(NODELETENULLPOINTER)"  "0"
-	CWFLAGS += -fno-delete-null-pointer-checks
+	override CWFLAGS += -fno-delete-null-pointer-checks
 	endif
 endif
 
 ifeq ($(origin WRAPV), undefined)
 	WRAPV := $(shell $(CC) -Q --help=optimizers 2>&1 | grep "wrapv" | wc -l)
 	ifneq "$(WRAPV)"  "0"
-	CWFLAGS += -fwrapv
+	override CWFLAGS += -fwrapv
 	endif
 endif
 
 ifdef DEBIAN
-CPPFLAGS += -DDEBIAN
+override CPPFLAGS += -DDEBIAN
 endif
 ifdef DEFAULT_OLD_METADATA
- CPPFLAGS += -DDEFAULT_OLD_METADATA
+override CPPFLAGS += -DDEFAULT_OLD_METADATA
 endif
-CPPFLAGS += -DBINDIR=\"$(BINDIR)\"
+override CPPFLAGS += -DBINDIR=\"$(BINDIR)\"
 
-MAILCMD =/usr/sbin/sendmail -t
+# These settings use "?=" to keep a value restored from CONFIG_MK,
+# which a plain "=" would discard. See make.tmpl.
+MAILCMD ?= /usr/sbin/sendmail -t
 CONFFILEFLAGS = -DCONFFILE=\"$(CONFFILE)\" -DCONFFILE2=\"$(CONFFILE2)\"
 # Both MAP_DIR and MDMON_DIR should be somewhere that persists across the
 # pivotroot from early boot to late boot.
 # /run is best, but for distros that don't support that.
 # /dev can work, in which case you probably want /dev/.mdadm
-CHECK_RUN_DIR=1
+CHECK_RUN_DIR ?= 1
 # Reshape backup file links must survive a reboot.
-BACKUP_DIR = /var/lib/mdadm
-MDMON_DIR = $(RUN_DIR)
+BACKUP_DIR ?= /var/lib/mdadm
+MDMON_DIR ?= $(RUN_DIR)
 # place for autoreplace cookies
-FAILED_SLOTS_DIR = $(RUN_DIR)/failed-slots
+FAILED_SLOTS_DIR ?= $(RUN_DIR)/failed-slots
 
 COROSYNC:=$(shell $(PKG_CONFIG) --exists corosync || echo -DNO_COROSYNC)
 DLM:=$(shell $(PKG_CONFIG) --exists libdlm || echo -DNO_DLM)
@@ -150,7 +156,7 @@ SUBST_STAMPS = $(SUBST_VARS:%=.subst-%)
 
 # The glibc TLS ABI requires applications that call clone(2) to set up
 # TLS data structures, use pthreads until mdmon implements this support
-USE_PTHREADS = 1
+USE_PTHREADS ?= 1
 ifdef USE_PTHREADS
 CFLAGS += -DUSE_PTHREADS
 MON_LDFLAGS += -pthread
@@ -192,9 +198,10 @@ MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 ALL_TARGETS = $(addprefix all-,$(SUBDIRS))
 CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 
-.PHONY: all man check_rundir everything everything-test \
-	install install-static install-man install-udev install-systemd install-bin install-testsuite \
-	uninstall uninstall-udev test clean dist testdist udev-rules \
+.PHONY: all man check_rundir everything \
+	install install-man install-udev install-systemd install-bin install-testsuite \
+	uninstall uninstall-man uninstall-udev uninstall-systemd uninstall-bin \
+	uninstall-testsuite test clean distclean udev-rules \
 	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
 all : mdadm mdmon $(ALL_TARGETS)
@@ -218,8 +225,6 @@ check_rundir:
 	fi
 
 everything: all swap_super raid6check \
-	mdadm.Os mdadm.O2 man
-everything-test: all swap_super \
 	mdadm.Os mdadm.O2 man
 
 %.o: %.c
@@ -294,16 +299,27 @@ install-testsuite: all-misc swap_super raid6check
 	ln -sfr $(DESTDIR)$(TESTSEXECDIR)/raid6check $(DESTDIR)$(TESTSDIR)/raid6check
 	$(MAKE) -C misc install-testsuite
 
-uninstall: uninstall-udev
-	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
+# One uninstall target per install target, each removing what its
+# counterpart above installs.
+uninstall: uninstall-bin uninstall-man uninstall-udev uninstall-systemd \
+	uninstall-testsuite
+
+uninstall-man:
 	$(MAKE) -C man uninstall
-	$(MAKE) -C systemd uninstall
-	$(MAKE) -C misc uninstall-mdcheck
-	$(MAKE) -C misc uninstall-testsuite
-	$(MAKE) -C tests uninstall
 
 uninstall-udev:
 	$(MAKE) -C udev uninstall
+
+uninstall-systemd:
+	$(MAKE) -C systemd uninstall
+	$(MAKE) -C misc uninstall-mdcheck
+
+uninstall-bin:
+	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
+
+uninstall-testsuite:
+	$(MAKE) -C misc uninstall-testsuite
+	$(MAKE) -C tests uninstall
 
 test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"
@@ -311,18 +327,17 @@ test: mdadm mdmon swap_super raid6check
 clean : $(CLEAN_TARGETS)
 	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core \
 	*.orig *.porig *.rej *.alt merge_file_* \
-	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
+	mdadm.Os mdadm.O2 mdmon.O2 swap_super \
 	raid6check raid6check.o $(SUBST_STAMPS)
 	rm -rf cov-int
 
 $(CLEAN_TARGETS):
 	$(MAKE) -C $(@:clean-%=%) clean
 
-dist : clean
-	./makedist
-
-testdist : everything-test clean
-	./makedist test
+# clean keeps the settings recorded in CONFIG_MK so that the next
+# build still uses them, distclean drops them as well.
+distclean : clean
+	rm -f $(CONFIG_MK)
 
 TAGS :
 	etags *.h *.c
