@@ -198,9 +198,9 @@ MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
 ALL_TARGETS = $(addprefix all-,$(SUBDIRS))
 CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 
-.PHONY: all man check_rundir everything everything-test \
-	install install-static install-man install-udev install-systemd install-bin install-testsuite \
-	uninstall uninstall-udev test clean dist testdist udev-rules \
+.PHONY: all man check_rundir everything \
+	install install-man install-udev install-systemd install-bin install-testsuite \
+	uninstall uninstall-udev test clean udev-rules \
 	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
 all : mdadm mdmon $(ALL_TARGETS)
@@ -224,8 +224,6 @@ check_rundir:
 	fi
 
 everything: all swap_super raid6check \
-	mdadm.Os mdadm.O2 man
-everything-test: all swap_super \
 	mdadm.Os mdadm.O2 man
 
 %.o: %.c
@@ -317,18 +315,12 @@ test: mdadm mdmon swap_super raid6check
 clean : $(CLEAN_TARGETS)
 	rm -f mdadm mdmon $(OBJS) $(MON_OBJS) core \
 	*.orig *.porig *.rej *.alt merge_file_* \
-	mdadm.Os mdadm.O2 mdmon.O2 swap_super init.cpio.gz \
+	mdadm.Os mdadm.O2 mdmon.O2 swap_super \
 	raid6check raid6check.o $(SUBST_STAMPS)
 	rm -rf cov-int
 
 $(CLEAN_TARGETS):
 	$(MAKE) -C $(@:clean-%=%) clean
-
-dist : clean
-	./makedist
-
-testdist : everything-test clean
-	./makedist test
 
 TAGS :
 	etags *.h *.c
