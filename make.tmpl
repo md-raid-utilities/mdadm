@@ -7,6 +7,40 @@
 # Makefile.
 #
 
+# Relative path to the top of the tree, taken from the path this file
+# was included with: "." from the top-level Makefile, ".." from a
+# directory makefile. It lets every makefile name the same .config.mk.
+TOPDIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
+
+# A setting given on the command line must stay in effect for the later
+# make runs that do not repeat it, so that "make BINDIR=/usr/bin" and
+# then "make install" still installs into /usr/bin. Record it here and
+# read it back on every run. A command line value overrides the
+# recorded one, which overrides the default below. Delete the file to
+# return to the defaults.
+CONFIG_MK := $(TOPDIR)/.config.mk
+
+-include $(CONFIG_MK)
+
+# Settings never recorded, however they are given. DESTDIR belongs to
+# a single install run, not to the build.
+CONFIG_SKIP := DESTDIR
+
+# The names to record: the ones CONFIG_MK already holds plus the ones
+# this command line adds. .VARIABLES names every variable make knows,
+# so no list of settings has to be kept here. A value the makefiles
+# derive from another, CONFFILE from SYSCONFDIR for example, is not
+# recorded unless it was given itself, and so keeps following what it
+# comes from.
+CONFIG_SET := $(sort $(CONFIG_SET) $(filter-out $(CONFIG_SKIP), \
+		$(foreach v,$(.VARIABLES), \
+			$(if $(findstring command line,$(origin $v)),$v))))
+
+# Take the values before the makefiles append to them, so that a
+# recorded value does not grow with every run.
+CONFIG_WRITE := echo 'CONFIG_SET := $(CONFIG_SET)'; \
+		$(foreach v,$(CONFIG_SET),echo '$v := $($v)';)
+
 INSTALL    ?= /usr/bin/install
 DESTDIR    ?=
 BINDIR     ?= /sbin
@@ -46,3 +80,14 @@ FORCE:
 
 .subst-%: FORCE
 	@echo '$($*)' | cmp -s - $@ 2>/dev/null || echo '$($*)' > $@
+
+# Rewrite CONFIG_MK when the recorded settings change. Make remakes an
+# included file before it builds anything and re-reads it if the rule
+# changed it, so this run already sees the new values. Only the
+# outermost make writes, a sub-make just reads.
+ifneq ($(CONFIG_SET),)
+ifeq ($(MAKELEVEL),0)
+$(CONFIG_MK): FORCE
+	@{ $(CONFIG_WRITE) } | cmp -s - $@ 2>/dev/null || { $(CONFIG_WRITE) } > $@
+endif
+endif

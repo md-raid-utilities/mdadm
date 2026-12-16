@@ -1,4 +1,5 @@
 /*.o
+/.config.mk
 /.subst-*
 /mdadm
 /man/mdadm.8
