@@ -200,7 +200,8 @@ CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 
 .PHONY: all man check_rundir everything \
 	install install-man install-udev install-systemd install-bin install-testsuite \
-	uninstall uninstall-udev test clean udev-rules \
+	uninstall uninstall-man uninstall-udev uninstall-systemd uninstall-bin \
+	uninstall-testsuite test clean udev-rules \
 	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
 all : mdadm mdmon $(ALL_TARGETS)
@@ -298,16 +299,27 @@ install-testsuite: all-misc swap_super raid6check
 	ln -sfr $(DESTDIR)$(TESTSEXECDIR)/raid6check $(DESTDIR)$(TESTSDIR)/raid6check
 	$(MAKE) -C misc install-testsuite
 
-uninstall: uninstall-udev
-	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
+# One uninstall target per install target, each removing what its
+# counterpart above installs.
+uninstall: uninstall-bin uninstall-man uninstall-udev uninstall-systemd \
+	uninstall-testsuite
+
+uninstall-man:
 	$(MAKE) -C man uninstall
-	$(MAKE) -C systemd uninstall
-	$(MAKE) -C misc uninstall-mdcheck
-	$(MAKE) -C misc uninstall-testsuite
-	$(MAKE) -C tests uninstall
 
 uninstall-udev:
 	$(MAKE) -C udev uninstall
+
+uninstall-systemd:
+	$(MAKE) -C systemd uninstall
+	$(MAKE) -C misc uninstall-mdcheck
+
+uninstall-bin:
+	rm -f $(DESTDIR)$(BINDIR)/mdadm $(DESTDIR)$(BINDIR)/mdmon
+
+uninstall-testsuite:
+	$(MAKE) -C misc uninstall-testsuite
+	$(MAKE) -C tests uninstall
 
 test: mdadm mdmon swap_super raid6check
 	@echo "Please run './test' as root"
