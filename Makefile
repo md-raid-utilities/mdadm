@@ -102,18 +102,20 @@ ifdef DEFAULT_OLD_METADATA
 endif
 CPPFLAGS += -DBINDIR=\"$(BINDIR)\"
 
-MAILCMD =/usr/sbin/sendmail -t
+# These settings use "?=" to keep a value restored from CONFIG_MK,
+# which a plain "=" would discard. See make.tmpl.
+MAILCMD ?= /usr/sbin/sendmail -t
 CONFFILEFLAGS = -DCONFFILE=\"$(CONFFILE)\" -DCONFFILE2=\"$(CONFFILE2)\"
 # Both MAP_DIR and MDMON_DIR should be somewhere that persists across the
 # pivotroot from early boot to late boot.
 # /run is best, but for distros that don't support that.
 # /dev can work, in which case you probably want /dev/.mdadm
-CHECK_RUN_DIR=1
+CHECK_RUN_DIR ?= 1
 # Reshape backup file links must survive a reboot.
-BACKUP_DIR = /var/lib/mdadm
-MDMON_DIR = $(RUN_DIR)
+BACKUP_DIR ?= /var/lib/mdadm
+MDMON_DIR ?= $(RUN_DIR)
 # place for autoreplace cookies
-FAILED_SLOTS_DIR = $(RUN_DIR)/failed-slots
+FAILED_SLOTS_DIR ?= $(RUN_DIR)/failed-slots
 
 COROSYNC:=$(shell $(PKG_CONFIG) --exists corosync || echo -DNO_COROSYNC)
 DLM:=$(shell $(PKG_CONFIG) --exists libdlm || echo -DNO_DLM)
@@ -150,7 +152,7 @@ SUBST_STAMPS = $(SUBST_VARS:%=.subst-%)
 
 # The glibc TLS ABI requires applications that call clone(2) to set up
 # TLS data structures, use pthreads until mdmon implements this support
-USE_PTHREADS = 1
+USE_PTHREADS ?= 1
 ifdef USE_PTHREADS
 CFLAGS += -DUSE_PTHREADS
 MON_LDFLAGS += -pthread
