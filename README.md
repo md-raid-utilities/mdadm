@@ -130,6 +130,9 @@ A setting given on the command line is remembered in `.config.mk` and reused by 
 make runs, so `make BINDIR=/usr/bin` followed by `make install` installs into `/usr/bin`.
 Give the setting again to change it, or delete `.config.mk` to return to the defaults.
 
+Run `make clean` to remove the build results. The remembered settings are kept, delete
+`.config.mk` to drop them as well.
+
 # Installing mdadm
 
 Before installing mdadm, it is advised to uninstall vendor-provided packages (mdadm.deb, mdadm.rpm
@@ -144,7 +147,7 @@ After installing mdadm, consider rebuilding initramfs to ensure the changes take
 
 List of installation targets:
 - Run `make install-bin` to install the mdadm and mdmon binary files.
-- Run `make install-systemd` to install the systemd services.
+- Run `make install-systemd` to install the systemd services and the `mdcheck` helper.
 - Run `make install-udev` to install the udev rules.
 - Run `make install-man` to install the manual pages (`mdadm.8`, `md.4`, `mdadm.conf.5`,
 `mdmon.8`).
