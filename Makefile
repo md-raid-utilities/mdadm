@@ -201,7 +201,7 @@ CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
 .PHONY: all man check_rundir everything \
 	install install-man install-udev install-systemd install-bin install-testsuite \
 	uninstall uninstall-man uninstall-udev uninstall-systemd uninstall-bin \
-	uninstall-testsuite test clean udev-rules \
+	uninstall-testsuite test clean distclean udev-rules \
 	$(ALL_TARGETS) $(CLEAN_TARGETS)
 
 all : mdadm mdmon $(ALL_TARGETS)
@@ -333,6 +333,11 @@ clean : $(CLEAN_TARGETS)
 
 $(CLEAN_TARGETS):
 	$(MAKE) -C $(@:clean-%=%) clean
+
+# clean keeps the settings recorded in CONFIG_MK so that the next
+# build still uses them, distclean drops them as well.
+distclean : clean
+	rm -f $(CONFIG_MK)
 
 TAGS :
 	etags *.h *.c

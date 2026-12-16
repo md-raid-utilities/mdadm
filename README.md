@@ -128,10 +128,10 @@ The paths mdadm is built and installed with can be changed in the same way:
 
 A setting given on the command line is remembered in `.config.mk` and reused by the later
 make runs, so `make BINDIR=/usr/bin` followed by `make install` installs into `/usr/bin`.
-Give the setting again to change it, or delete `.config.mk` to return to the defaults.
+Give the setting again to change it, or run `make distclean` to return to the defaults.
 
-Run `make clean` to remove the build results. The remembered settings are kept, delete
-`.config.mk` to drop them as well.
+Run `make clean` to remove the build results. The remembered settings are kept, so the
+next build still uses them. Run `make distclean` to drop the settings as well.
 
 # Installing mdadm
 

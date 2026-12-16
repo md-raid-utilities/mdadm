@@ -16,8 +16,8 @@ TOPDIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 # make runs that do not repeat it, so that "make BINDIR=/usr/bin" and
 # then "make install" still installs into /usr/bin. Record it here and
 # read it back on every run. A command line value overrides the
-# recorded one, which overrides the default below. Delete the file to
-# return to the defaults.
+# recorded one, which overrides the default below. Run "make distclean"
+# to return to the defaults.
 CONFIG_MK := $(TOPDIR)/.config.mk
 
 -include $(CONFIG_MK)
