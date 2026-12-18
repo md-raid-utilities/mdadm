@@ -405,6 +405,8 @@ set_dev_sizes() {
 
 do_setup() {
 	check_env
+	logdir=${logdir:-$targetdir}
+	[ -d $targetdir ] || mkdir -p $targetdir
 	setup_loop_devices || exit 1
 	setup_ram_devices || exit 1
 
