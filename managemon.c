@@ -868,13 +868,16 @@ void manage(struct mdstat_ent *mdstat, struct supertype *container)
 			continue;
 		/* Looks like a member of this container */
 		for (a = container->arrays; a; a = a->next) {
-			if (strcmp(mdstat->devnm, a->info.sys_name) == 0) {
-				if (a->container && a->to_remove == 0)
-					manage_member(mdstat, a);
+			if (strcmp(mdstat->devnm, a->info.sys_name) == 0)
 				break;
-			}
 		}
-		if ((a == NULL || !a->container) && !sigterm)
+		if (a && a->container) {
+			/* manage_member() may replace and free a */
+			if (a->to_remove == 0)
+				manage_member(mdstat, a);
+			continue;
+		}
+		if (!sigterm)
 			manage_new(mdstat, container, a);
 	}
 }
