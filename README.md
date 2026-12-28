@@ -117,6 +117,22 @@ Additionally, the `EXTRAVERSION` variable can be set to build with user-friendly
 useful when customizing mdadm builds or labeling some instance in between major releases,
 e.g. `make EXTRAVERSION="custom-label"`.
 
+The paths mdadm is built and installed with can be changed in the same way:
+- `BINDIR` for the mdadm and mdmon binaries, `/sbin` by default.
+- `SYSCONFDIR` for the configuration file, `/etc` by default.
+- `RUN_DIR` for the runtime state, `/run/mdadm` by default.
+- `MANDIR` for the manual pages, `/usr/share/man` by default.
+- `UDEVDIR` for the udev rules, the `udevdir` reported by `pkg-config` by default.
+- `SYSTEMD_DIR` for the systemd units, `/lib/systemd/system` by default.
+- `MISCDIR` for the helper scripts, `/usr/share/mdadm` by default.
+
+A setting given on the command line is remembered in `.config.mk` and reused by the later
+make runs, so `make BINDIR=/usr/bin` followed by `make install` installs into `/usr/bin`.
+Give the setting again to change it, or run `make distclean` to return to the defaults.
+
+Run `make clean` to remove the build results. The remembered settings are kept, so the
+next build still uses them. Run `make distclean` to drop the settings as well.
+
 # Installing mdadm
 
 Before installing mdadm, it is advised to uninstall vendor-provided packages (mdadm.deb, mdadm.rpm
@@ -131,10 +147,19 @@ After installing mdadm, consider rebuilding initramfs to ensure the changes take
 
 List of installation targets:
 - Run `make install-bin` to install the mdadm and mdmon binary files.
-- Run `make install-systemd` to install the systemd services.
+- Run `make install-systemd` to install the systemd services and the `mdcheck` helper.
 - Run `make install-udev` to install the udev rules.
 - Run `make install-man` to install the manual pages (`mdadm.8`, `md.4`, `mdadm.conf.5`,
 `mdmon.8`).
+- Run `make install-testsuite` to install the test suite and the `mdadm-testsuite` runner.
+
+Set `DESTDIR` to install into a staging directory, e.g. `make install DESTDIR=/tmp/stage`.
+
+# Uninstalling mdadm
+
+Run `make uninstall` command to remove everything the install targets above put in place.
+Each of them has a counterpart that removes only its own files: `uninstall-bin`,
+`uninstall-systemd`, `uninstall-udev`, `uninstall-man` and `uninstall-testsuite`.
 
 # License
 

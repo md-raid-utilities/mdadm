@@ -1,4 +1,5 @@
 /*.o
+/.config.mk
 /.subst-*
 /mdadm
 /man/mdadm.8
@@ -21,12 +22,9 @@
 /udev/64-md-raid-assembly.rules
 /udev/69-md-clustered-confirm-device.rules
 /udev/.subst-*
-/mdadm.udeb
-/mdassemble
 /mdmon
 /swap_super
 /mdadm.O2
 /mdadm.Os
-/mdassemble.auto
 /mdmon.O2
 /raid6check
