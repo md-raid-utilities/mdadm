@@ -18,7 +18,6 @@ flock -n "$lockfd" || {
 
 mdadm=`which mdadm`
 targetdir="/var/tmp"
-logdir="$targetdir"
 config=/tmp/mdadm.conf
 testdir=$PWD/tests
 dir=${dir:-$(dirname "$mdadm")}
@@ -219,6 +218,7 @@ do_help() {
 		--disable-multipath         Disable any tests involving multipath
 		--disable-integrity         Disable slow tests of RAID[56] consistency
 		--disable-linear            Disable any tests involving linear
+		--targetdir=directory       Directory for test files (default: /var/tmp)
 		--logdir=directory          Directory to save all logfiles in
 		--save-logs                 Usually use with --logdir together
 		--keep-going | --no-error   Don't stop on error, ie. run all tests
@@ -325,6 +325,9 @@ parse_args() {
 				exit 1
 				;;
 			esac
+			;;
+		--targetdir=* )
+			targetdir="${i##*=}"
 			;;
 		--logdir=* )
 			logdir="${i##*=}"

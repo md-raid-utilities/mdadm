@@ -36,7 +36,6 @@
  * x^32+x^26+x^23+x^22+x^16+x^12+x^11+x^10+x^8+x^7+x^5+x^4+x^2+x^1+x^0
  */
 #define CRCPOLY_LE 0xedb88320
-#define CRCPOLY_BE 0x04c11db7
 
 /*
  * This is the CRC32c polynomial, as outlined by Castagnoli.
@@ -74,31 +73,4 @@ __u32 crc32_le(__u32 crc, unsigned char const *p, size_t len)
 __u32 crc32c_le(__u32 crc, unsigned char const *p, size_t len)
 {
 	return crc32_le_generic(crc, p, len, CRC32C_POLY_LE);
-}
-
-/**
- * crc32_be_generic() - Calculate bitwise big-endian Ethernet AUTODIN II CRC32
- * @crc: seed value for computation.  ~0 for Ethernet, sometimes 0 for
- *	other uses, or the previous crc32 value if computing incrementally.
- * @p: pointer to buffer over which CRC32 is run
- * @len: length of buffer @p
- * @polynomial: CRC32 BE polynomial
- */
-static inline __u32 crc32_be_generic(__u32 crc, unsigned char const *p,
-				     size_t len, __u32 polynomial)
-{
-	int i;
-	while (len--) {
-		crc ^= *p++ << 24;
-		for (i = 0; i < 8; i++)
-			crc =
-			    (crc << 1) ^ ((crc & 0x80000000) ? polynomial :
-					  0);
-	}
-	return crc;
-}
-
-__u32 crc32_be(__u32 crc, unsigned char const *p, size_t len)
-{
-	return crc32_be_generic(crc, p, len, CRCPOLY_BE);
 }
