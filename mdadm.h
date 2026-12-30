@@ -1356,7 +1356,7 @@ extern char pol_act[], pol_domain[], pol_metadata[], pol_auto[];
  */
 struct pol_rule {
 	struct pol_rule *next;
-	char *type;	/* rule_policy or rule_part */
+	bool is_part;	/* true for PART-POLICY, false for POLICY */
 	struct rule {
 		struct rule *next;
 		char *name;
@@ -1365,11 +1365,10 @@ struct pol_rule {
 	} *rule;
 };
 
-extern char rule_policy[], rule_part[];
 extern char rule_path[], rule_type[];
 extern char type_part[], type_disk[];
 
-extern void policyline(char *line, char *type);
+extern void policyline(char *line, bool is_part);
 extern void policy_add_auto(const char *val, const char *metadata);
 
 extern void policy_use_udev(void);

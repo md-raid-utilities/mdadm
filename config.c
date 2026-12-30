@@ -1001,10 +1001,10 @@ void conf_file(FILE *f)
 			autoline(line);
 			break;
 		case Policy:
-			policyline(line, rule_policy);
+			policyline(line, false);
 			break;
 		case PartPolicy:
-			policyline(line, rule_part);
+			policyline(line, true);
 			break;
 		case Sysfs:
 			sysfsline(line);

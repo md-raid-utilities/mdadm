@@ -366,10 +366,10 @@ struct dev_policy *path_policy(char **paths, char *type)
 
 	while (rules) {
 		char *part = NULL;
-		if (rules->type == rule_policy)
+		if (!rules->is_part)
 			if (pol_match(rules->rule, paths, type, NULL))
 				pol_merge(&pol, rules->rule);
-		if (rules->type == rule_part && strcmp(type, type_part) == 0)
+		if (rules->is_part && strcmp(type, type_part) == 0)
 			if (pol_match(rules->rule, paths, type_disk, &part))
 					pol_merge_part(&pol, rules->rule, part);
 		rules = rules->next;
@@ -517,9 +517,6 @@ struct dev_policy *devid_policy(int dev)
 char rule_path[] = "path";
 char rule_type[] = "type";
 
-char rule_policy[] = "policy";
-char rule_part[] = "part-policy";
-
 char pol_metadata[] = "metadata";
 char pol_act[] = "action";
 char pol_domain[] = "domain";
@@ -546,13 +543,13 @@ static int try_rule(char *w, char *name, struct rule **rp)
 	return 1;
 }
 
-void policyline(char *line, char *type)
+void policyline(char *line, bool is_part)
 {
 	struct pol_rule *pr;
 	char *w;
 
 	pr = xmalloc(sizeof(*pr));
-	pr->type = type;
+	pr->is_part = is_part;
 	pr->rule = NULL;
 	for (w = dl_next(line); w != line ; w = dl_next(w)) {
 		if (try_rule(w, rule_path, &pr->rule))
@@ -575,7 +572,7 @@ void policy_add_auto(const char *val, const char *metadata)
 	struct pol_rule *pr;
 
 	pr = xmalloc(sizeof(*pr));
-	pr->type = rule_policy;
+	pr->is_part = false;
 	pr->rule = NULL;
 	rule_add(&pr->rule, pol_auto, val);
 	rule_add(&pr->rule, pol_metadata, metadata);
@@ -878,7 +875,7 @@ static int generate_entries(int fd)
 		if (!loop_value)
 			continue;
 		for (dup = config_rules; dup != loop; dup = dup->next) {
-			if (dup->type != rule_policy && loop->type != rule_part)
+			if (dup->is_part && !loop->is_part)
 				continue;
 			dup_value = find_rule(dup->rule, pol_act);
 			if (!dup_value || map_act(dup_value) < act_spare_same_slot)
@@ -894,7 +891,7 @@ static int generate_entries(int fd)
 
 		/* not a dup or first occurrence */
 		if (!duplicate)
-			if (!write_rule(loop->rule, fd, loop->type == rule_part) )
+			if (!write_rule(loop->rule, fd, loop->is_part))
 				return 0;
 	}
 	return 1;
