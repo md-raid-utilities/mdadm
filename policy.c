@@ -326,6 +326,7 @@ static int pol_match(struct rule *rule, char **paths, const char *type, char **p
 static char *rule_part_domain(struct rule *r, char *part)
 {
 	int len = strlen(r->value);
+	size_t size;
 	char *dom;
 
 	if (!r->dups)
@@ -335,8 +336,10 @@ static char *rule_part_domain(struct rule *r, char *part)
 		if (strcmp(dom + len + 1, part) == 0)
 			return dom;
 
-	dom = dl_strndup(r->value, len + 1 + strlen(part));
-	strcat(strcat(dom, "-"), part);
+	/* domain, '-', part and the terminating null byte */
+	size = len + 1 + strlen(part) + 1;
+	dom = dl_alloc(size);
+	snprintf(dom, size, "%s-%s", r->value, part);
 	dl_add(r->dups, dom);
 
 	return dom;
