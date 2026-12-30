@@ -946,8 +946,6 @@ int generate_entries(int fd)
 	int duplicate;
 
 	for (loop = config_rules; loop; loop = loop->next) {
-		if (loop->type != rule_policy && loop->type != rule_part)
-			continue;
 		duplicate = 0;
 
 		/* only policies with paths and with actions supporting
