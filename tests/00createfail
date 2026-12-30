@@ -1,0 +1,39 @@
+set -x -e
+
+# A create that fails after the md device was made must not leave the md
+# device behind, nor keep the member devices bound to it.
+
+md_count() {
+	ls -d /sys/block/md* 2> /dev/null | wc -l
+}
+
+# create_fail <expected error> <create options...>
+create_fail() {
+	local msg="$1"
+	local before=$(md_count)
+	shift
+
+	if mdadm -CR /dev/md/fail "$@" $dev0 $dev1; then
+		die "Create was expected to fail."
+	fi
+	grep -q -- "$msg" $targetdir/stderr ||
+		die "Expected error \"$msg\"."
+
+	for i in {1..50}; do
+		(( $(md_count) <= before )) && break
+		sleep 0.1
+	done
+	(( $(md_count) <= before )) ||
+		die "Failed create left an md device behind."
+	for d in $dev0 $dev1; do
+		[ -z "$(ls /sys/class/block/${d#/dev/}/holders)" ] ||
+			die "$d is still in use after a failed create."
+	done
+}
+
+# init_super() fails, 0.90 metadata has no data offset.
+create_fail "data-offset not support" -e 0.90 --data-offset=1M -l1 -n2
+
+# The kernel refuses the logical block size after both disks were added.
+create_fail "Failed to set logical_block_size" -e 1.2 \
+	--logical-block-size=513 -l1 -n2

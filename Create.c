@@ -243,7 +243,7 @@ static int wait_for_zero_forks(int *zero_pids, int count)
 	return ret;
 }
 
-static int add_disk_to_super(int mdfd, struct shape *s, struct context *c,
+static int add_disk_to_super(struct shape *s, struct context *c,
 		struct supertype *st, struct mddev_dev *dv,
 		struct mdinfo *info, int have_container, int major_num,
 		int *zero_pid)
@@ -298,7 +298,6 @@ static int add_disk_to_super(int mdfd, struct shape *s, struct context *c,
 		remove_partitions(fd);
 	if (st->ss->add_to_super(st, &info->disk, fd, dv->devname,
 				 dv->data_offset)) {
-		ioctl(mdfd, STOP_ARRAY, NULL);
 		close_fd(&fd);
 		return 1;
 	}
@@ -307,7 +306,8 @@ static int add_disk_to_super(int mdfd, struct shape *s, struct context *c,
 	if (fd >= 0 && s->write_zeroes) {
 		*zero_pid = write_zeroes_fork(fd, s, st, dv);
 		if (*zero_pid <= 0) {
-			ioctl(mdfd, STOP_ARRAY, NULL);
+			/* No process was started, don't wait for one */
+			*zero_pid = 0;
 			close(fd);
 			return 1;
 		}
@@ -438,7 +438,7 @@ static int add_disks(int mdfd, struct mdinfo *info, struct shape *s,
 				if (dv->disposition == 'j')
 					raid_disk_num--;
 
-				ret = add_disk_to_super(mdfd, s, c, st, dv,
+				ret = add_disk_to_super(s, c, st, dv,
 						&infos[dnum], have_container,
 						major_num, &zero_pids[dnum]);
 				if (ret)
@@ -526,7 +526,8 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 	int need_mdmon = 0;
 	unsigned long long bitmapsize;
 	bool array_ready = false;
-	struct mdinfo info;
+	bool stop_on_abort = false;
+	struct mdinfo info, *sra;
 	int did_default = 0;
 	int do_default_layout = 0;
 	int do_default_chunk = 0;
@@ -1037,6 +1038,16 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 		map_unlock(&map);
 		return 1;
 	}
+	/*
+	 * Stop the md device if creation fails, it stays behind otherwise.
+	 * create_mddev() may also give us an existing one, so only do it if
+	 * the device is still empty (array_state "clear").
+	 */
+	sra = sysfs_read(mdfd, NULL, GET_ARRAY_STATE);
+	if (sra && sra->array_state == ARRAY_CLEAR)
+		stop_on_abort = true;
+	sysfs_free(sra);
+
 	/* verify if chosen_name is not in use,
 	 * it could be in conflict with already existing device
 	 * e.g. container, array
@@ -1044,10 +1055,7 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 	if (strncmp(chosen_name, DEV_MD_DIR, DEV_MD_DIR_LEN) == 0 &&
 	    map_by_name(&map, chosen_name + DEV_MD_DIR_LEN)) {
 		pr_err("Array name %s is in use already.\n", chosen_name);
-		close(mdfd);
-		map_unlock(&map);
-		udev_unblock();
-		return 1;
+		goto abort_locked;
 	}
 
 	memset(&inf, 0, sizeof(inf));
@@ -1274,7 +1282,6 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 			sysfs_set_safemode(&info, info.safe_mode_delay);
 			if (err) {
 				pr_err("failed to activate array.\n");
-				ioctl(mdfd, STOP_ARRAY, NULL);
 				goto abort;
 			}
 		} else if (c->readonly &&
@@ -1284,7 +1291,6 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 					  "array_state", "readonly") < 0) {
 				pr_err("Failed to start array: %s\n",
 				       strerror(errno));
-				ioctl(mdfd, STOP_ARRAY, NULL);
 				goto abort;
 			}
 		} else {
@@ -1307,7 +1313,6 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 				if (info.array.chunk_size & (info.array.chunk_size-1)) {
 					cont_err("Problem may be that chunk size is not a power of 2\n");
 				}
-				ioctl(mdfd, STOP_ARRAY, NULL);
 				goto abort;
 			}
 			/* if start_ro module parameter is set, array is
@@ -1318,6 +1323,8 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
 		}
 		if (c->verbose >= 0)
 			pr_info("array %s started.\n", chosen_name);
+		/* It is running now, keep it if mdmon fails to start */
+		stop_on_abort = false;
 		if (st->ss->external && st->container_devnm[0]) {
 			if (need_mdmon) {
 				start_mdmon(st->container_devnm);
@@ -1342,8 +1349,10 @@ int Create(struct supertype *st, struct mddev_ident *ident, int subdevs,
  abort:
 	map_lock(&map);
  abort_locked:
-	udev_unblock();
 	map_remove(&map, fd2devnm(mdfd));
+	if (stop_on_abort)
+		ioctl(mdfd, STOP_ARRAY, NULL);
+	udev_unblock();
 	map_unlock(&map);
 
 	close_fd(&mdfd);

@@ -48,3 +48,26 @@ names_create "/dev/md/name" $'na\rme' "true"
 
 # Devnode is a special ignore keyword. Should be rejected.
 names_create "<ignore>" "name", "true"
+
+# Name already used by another array. Should be rejected without leaving an
+# empty md device behind, the next create would pick it up with an error.
+names_create "/dev/md/name"
+md_count=$(ls -d /sys/block/md* | wc -l)
+if mdadm -CR "/dev/md/name" -l0 -n 1 $dev1 --force; then
+	echo "Name in use was accepted."
+	exit 1
+fi
+grep -q "in use already" $targetdir/stderr
+if grep -q "Fail to create" $targetdir/stderr; then
+	echo "Rejected create reused an md device left behind."
+	exit 1
+fi
+for i in {1..50}; do
+	(( $(ls -d /sys/block/md* | wc -l) <= md_count )) && break
+	sleep 0.1
+done
+if (( $(ls -d /sys/block/md* | wc -l) > md_count )); then
+	echo "Rejected create left an md device behind."
+	exit 1
+fi
+mdadm -S "/dev/md127"
