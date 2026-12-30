@@ -65,8 +65,7 @@ static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
  * Add an entry to the policy list. The list is kept sorted by name, value and
  * metadata. An entry which is already on the list is not added again.
  */
-static void pol_new(struct dev_policy **pol, char *name, const char *val,
-		    const char *metadata)
+void pol_add(struct dev_policy **pol, char *name, char *val, char *metadata)
 {
 	struct dev_policy *n = xmalloc(sizeof(*n));
 	const char *real_metadata = NULL;
@@ -308,7 +307,7 @@ static void pol_merge(struct dev_policy **pol, struct rule *rule)
 		if (r->name == pol_act ||
 		    r->name == pol_domain ||
 		    r->name == pol_auto)
-			pol_new(pol, r->name, r->value, metadata);
+			pol_add(pol, r->name, r->value, metadata);
 }
 
 static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *part)
@@ -326,7 +325,7 @@ static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *par
 
 	for (r = rule; r ; r = r->next) {
 		if (r->name == pol_act)
-			pol_new(pol, r->name, r->value, metadata);
+			pol_add(pol, r->name, r->value, metadata);
 		else if (r->name == pol_domain) {
 			char *dom;
 			int len;
@@ -344,7 +343,7 @@ static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *par
 				dl_add(r->dups, newdom);
 				dom = newdom;
 			}
-			pol_new(pol, r->name, dom, metadata);
+			pol_add(pol, r->name, dom, metadata);
 		}
 	}
 }
@@ -470,13 +469,6 @@ mdadm_status_t mddev_test_and_add_drive_policies(struct supertype *st, dev_polic
 
 	sysfs_free(sra);
 	return ret;
-}
-
-void pol_add(struct dev_policy **pol,
-		    char *name, char *val,
-		    char *metadata)
-{
-	pol_new(pol, name, val, metadata);
 }
 
 static void free_paths(char **paths)
