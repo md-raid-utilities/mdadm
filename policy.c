@@ -294,22 +294,6 @@ static int pol_match(struct rule *rule, char **paths, char *type, char **part)
 	return pathok >= 0 && typeok >= 0;
 }
 
-static void pol_merge(struct dev_policy **pol, struct rule *rule)
-{
-	/* copy any name assignments from rule into pol */
-	struct rule *r;
-	char *metadata = NULL;
-	for (r = rule; r ; r = r->next)
-		if (r->name == pol_metadata)
-			metadata = r->value;
-
-	for (r = rule; r ; r = r->next)
-		if (r->name == pol_act ||
-		    r->name == pol_domain ||
-		    r->name == pol_auto)
-			pol_add(pol, r->name, r->value, metadata);
-}
-
 /*
  * Return the domain of the rule with -part appended. The string is stored with
  * the rule so it has a lifetime to match the rule.
@@ -333,22 +317,25 @@ static char *rule_part_domain(struct rule *r, char *part)
 	return dom;
 }
 
-static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *part)
+/*
+ * Copy any name assignments from the rule into pol. For a part-policy rule
+ * "auto" is not copied and -part is appended to any domain.
+ */
+static void pol_merge(struct dev_policy **pol, struct pol_rule *pr, char *part)
 {
-	/* copy any name assignments from rule into pol, appending
-	 * -part to any domain.
-	 */
-	struct rule *r;
 	char *metadata = NULL;
-	for (r = rule; r ; r = r->next)
+	struct rule *r;
+
+	for (r = pr->rule; r; r = r->next)
 		if (r->name == pol_metadata)
 			metadata = r->value;
 
-	for (r = rule; r ; r = r->next) {
-		if (r->name == pol_act)
-			pol_add(pol, r->name, r->value, metadata);
-		else if (r->name == pol_domain)
+	for (r = pr->rule; r; r = r->next) {
+		if (r->name == pol_domain && pr->is_part)
 			pol_add(pol, r->name, rule_part_domain(r, part), metadata);
+		else if (r->name == pol_act || r->name == pol_domain ||
+			 (r->name == pol_auto && !pr->is_part))
+			pol_add(pol, r->name, r->value, metadata);
 	}
 }
 
@@ -372,10 +359,10 @@ struct dev_policy *path_policy(char **paths, char *type)
 		char *part = NULL;
 		if (!rules->is_part)
 			if (pol_match(rules->rule, paths, type, NULL))
-				pol_merge(&pol, rules->rule);
+				pol_merge(&pol, rules, NULL);
 		if (rules->is_part && strcmp(type, type_part) == 0)
 			if (pol_match(rules->rule, paths, type_disk, &part))
-					pol_merge_part(&pol, rules->rule, part);
+				pol_merge(&pol, rules, part);
 		rules = rules->next;
 	}
 
