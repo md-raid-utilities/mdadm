@@ -1350,23 +1350,7 @@ extern char pol_act[], pol_domain[], pol_metadata[], pol_auto[];
 		if (!(!_metadata || !item->metadata || _metadata == item->metadata)) \
 			; else
 
-/*
- * policy records read from mdadm are largely just name-value pairs.
- * The names are constants, not strdupped
- */
-struct pol_rule {
-	struct pol_rule *next;
-	bool is_part;	/* true for PART-POLICY, false for POLICY */
-	struct rule {
-		struct rule *next;
-		const char *name;
-		char *value;
-		char *dups; /* duplicates of 'value' with a partNN appended */
-	} *rule;
-};
-
-extern char rule_path[], rule_type[];
-extern char type_part[], type_disk[];
+extern char type_disk[];
 
 extern void policyline(char *line, bool is_part);
 extern void policy_add_auto(const char *val, const char *metadata);

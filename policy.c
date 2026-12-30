@@ -61,6 +61,31 @@ static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
 	return (a->metadata <= b->metadata);
 }
 
+static const char rule_path[] = "path";
+static const char rule_type[] = "type";
+
+char pol_metadata[] = "metadata";
+char pol_act[] = "action";
+char pol_domain[] = "domain";
+char pol_auto[] = "auto";
+
+/*
+ * Policy records read from mdadm.conf are largely just name-value pairs.
+ * The names are constants, not strdupped.
+ */
+struct rule {
+	struct rule *next;
+	const char *name;
+	char *value;
+	char *dups; /* duplicates of 'value' with a partNN appended */
+};
+
+struct pol_rule {
+	struct pol_rule *next;
+	bool is_part;	/* true for PART-POLICY, false for POLICY */
+	struct rule *rule;
+};
+
 /*
  * Add an entry to the policy list. The list is kept sorted by name, value and
  * metadata. An entry which is already on the list is not added again.
@@ -222,7 +247,7 @@ static char **disk_paths(struct mdinfo *disk)
 	return paths;
 }
 
-char type_part[] = "part";
+static const char type_part[] = "part";
 char type_disk[] = "disk";
 static const char *disk_type(struct mdinfo *disk)
 {
@@ -504,14 +529,6 @@ struct dev_policy *devid_policy(int dev)
 /*
  * process policy rules read from config file.
  */
-
-char rule_path[] = "path";
-char rule_type[] = "type";
-
-char pol_metadata[] = "metadata";
-char pol_act[] = "action";
-char pol_domain[] = "domain";
-char pol_auto[] = "auto";
 
 static void rule_add(struct rule **rp, const char *name, const char *value)
 {
