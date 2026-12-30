@@ -65,7 +65,7 @@ static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
  * Add an entry to the policy list. The list is kept sorted by name, value and
  * metadata. An entry which is already on the list is not added again.
  */
-void pol_add(struct dev_policy **pol, char *name, char *val, char *metadata)
+void pol_add(struct dev_policy **pol, const char *name, char *val, char *metadata)
 {
 	struct dev_policy *n = xmalloc(sizeof(*n));
 	const char *real_metadata = NULL;
@@ -224,7 +224,7 @@ static char **disk_paths(struct mdinfo *disk)
 
 char type_part[] = "part";
 char type_disk[] = "disk";
-static char *disk_type(struct mdinfo *disk)
+static const char *disk_type(struct mdinfo *disk)
 {
 	char buf[30+20+20];
 	struct stat stb;
@@ -254,7 +254,7 @@ static int path_has_part(char *path, char **part)
 	return 1;
 }
 
-static int pol_match(struct rule *rule, char **paths, char *type, char **part)
+static int pol_match(struct rule *rule, char **paths, const char *type, char **part)
 {
 	/* Check if this rule matches on any path and type.
 	 * If 'part' is not NULL, then 'path' must end in -partN, which
@@ -348,7 +348,7 @@ static int config_rules_has_path = 0;
  * path_policy() gathers policy information for the
  * disk described in the given a 'path' and a 'type'.
  */
-struct dev_policy *path_policy(char **paths, char *type)
+struct dev_policy *path_policy(char **paths, const char *type)
 {
 	struct pol_rule *rules;
 	struct dev_policy *pol = NULL;
@@ -481,7 +481,7 @@ static void free_paths(char **paths)
 struct dev_policy *disk_policy(struct mdinfo *disk)
 {
 	char **paths = NULL;
-	char *type = disk_type(disk);
+	const char *type = disk_type(disk);
 	struct dev_policy *pol = NULL;
 
 	if (config_rules_has_path)
@@ -513,7 +513,7 @@ char pol_act[] = "action";
 char pol_domain[] = "domain";
 char pol_auto[] = "auto";
 
-static void rule_add(struct rule **rp, char *name, const char *value)
+static void rule_add(struct rule **rp, const char *name, const char *value)
 {
 	struct rule *r = xmalloc(sizeof(*r));
 
@@ -524,7 +524,7 @@ static void rule_add(struct rule **rp, char *name, const char *value)
 	*rp = r;
 }
 
-static int try_rule(char *w, char *name, struct rule **rp)
+static int try_rule(char *w, const char *name, struct rule **rp)
 {
 	int len = strlen(name);
 	if (strncmp(w, name, len) != 0 ||
@@ -805,7 +805,7 @@ static char udev_template_start[] =
 "\n";
 
 /* find rule named rule_type and return its value */
-static char *find_rule(struct rule *rule, char *rule_type)
+static char *find_rule(struct rule *rule, const char *rule_type)
 {
 	while (rule) {
 		if (rule->name == rule_type)
@@ -831,7 +831,7 @@ static int write_rule(struct rule *rule, int fd, int force_part)
 {
 	char line[1024];
 	char *pth = find_rule(rule, rule_path);
-	char *typ = find_rule(rule, rule_type);
+	const char *typ = find_rule(rule, rule_type);
 	if (!pth)
 		return -1;
 

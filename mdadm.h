@@ -901,7 +901,7 @@ struct reshape {
  */
 typedef struct dev_policy {
 	struct dev_policy *next;
-	char *name;
+	const char *name;
 	const char *metadata;
 	const char *value;
 } dev_policy_t;
@@ -1359,7 +1359,7 @@ struct pol_rule {
 	bool is_part;	/* true for PART-POLICY, false for POLICY */
 	struct rule {
 		struct rule *next;
-		char *name;
+		const char *name;
 		char *value;
 		char *dups; /* duplicates of 'value' with a partNN appended */
 	} *rule;
@@ -1372,12 +1372,12 @@ extern void policyline(char *line, bool is_part);
 extern void policy_add_auto(const char *val, const char *metadata);
 
 extern void policy_use_udev(void);
-extern struct dev_policy *path_policy(char **paths, char *type);
+extern struct dev_policy *path_policy(char **paths, const char *type);
 extern struct dev_policy *disk_policy(struct mdinfo *disk);
 extern struct dev_policy *devid_policy(int devid);
 extern void dev_policy_free(struct dev_policy *p);
 
-extern void pol_add(struct dev_policy **pol, char *name, char *val, char *metadata);
+extern void pol_add(struct dev_policy **pol, const char *name, char *val, char *metadata);
 extern struct dev_policy *pol_find(struct dev_policy *pol, char *name);
 
 extern mdadm_status_t drive_test_and_add_policies(struct supertype *st, dev_policy_t **pols,
