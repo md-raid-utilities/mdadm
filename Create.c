@@ -307,6 +307,8 @@ static int add_disk_to_super(int mdfd, struct shape *s, struct context *c,
 	if (fd >= 0 && s->write_zeroes) {
 		*zero_pid = write_zeroes_fork(fd, s, st, dv);
 		if (*zero_pid <= 0) {
+			/* No process was started, don't wait for one */
+			*zero_pid = 0;
 			ioctl(mdfd, STOP_ARRAY, NULL);
 			close(fd);
 			return 1;
