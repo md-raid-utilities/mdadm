@@ -43,6 +43,24 @@
  * particularly from a set of policy rules in mdadm.conf
  */
 
+static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
+{
+	int cmp;
+
+	if (a->name < b->name)
+		return 1;
+	if (a->name > b->name)
+		return 0;
+
+	cmp = strcmp(a->value, b->value);
+	if (cmp < 0)
+		return 1;
+	if (cmp > 0)
+		return 0;
+
+	return (a->metadata <= b->metadata);
+}
+
 static void pol_new(struct dev_policy **pol, char *name, const char *val,
 		    const char *metadata)
 {
@@ -81,24 +99,6 @@ static void pol_new(struct dev_policy **pol, char *name, const char *val,
 	n->metadata = real_metadata;
 	n->next = *pol;
 	*pol = n;
-}
-
-static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
-{
-	int cmp;
-
-	if (a->name < b->name)
-		return 1;
-	if (a->name > b->name)
-		return 0;
-
-	cmp = strcmp(a->value, b->value);
-	if (cmp < 0)
-		return 1;
-	if (cmp > 0)
-		return 0;
-
-	return (a->metadata <= b->metadata);
 }
 
 static void pol_sort(struct dev_policy **pol)
