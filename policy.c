@@ -409,7 +409,6 @@ static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *par
 }
 
 static struct pol_rule *config_rules = NULL;
-static struct pol_rule **config_rules_end = NULL;
 static int config_rules_has_path = 0;
 
 /*
@@ -618,9 +617,6 @@ void policyline(char *line, char *type)
 	struct pol_rule *pr;
 	char *w;
 
-	if (config_rules_end == NULL)
-		config_rules_end = &config_rules;
-
 	pr = xmalloc(sizeof(*pr));
 	pr->type = type;
 	pr->rule = NULL;
@@ -664,28 +660,6 @@ void policy_add(char *type, ...)
 	pr->next = config_rules;
 	config_rules = pr;
 	va_end(ap);
-}
-
-void policy_free(void)
-{
-	while (config_rules) {
-		struct pol_rule *pr = config_rules;
-		struct rule *r;
-
-		config_rules = config_rules->next;
-
-		for (r = pr->rule; r; ) {
-			struct rule *next = r->next;
-			free(r->value);
-			if (r->dups)
-				free_line(r->dups);
-			free(r);
-			r = next;
-		}
-		free(pr);
-	}
-	config_rules_end = NULL;
-	config_rules_has_path = 0;
 }
 
 void dev_policy_free(struct dev_policy *p)
@@ -777,20 +751,6 @@ static struct domainlist **domain_merge_one(struct domainlist **domp,
 	}
 	return domp;
 }
-
-#if (DEBUG)
-void dump_policy(struct dev_policy *policy)
-{
-	while (policy) {
-		dprintf("policy: %p name: %s value: %s metadata: %s\n",
-			policy,
-			policy->name,
-			policy->value,
-			policy->metadata);
-		policy = policy->next;
-	}
-}
-#endif
 
 void domain_merge(struct domainlist **domp, struct dev_policy *pollist,
 			 const char *metadata)

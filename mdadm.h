@@ -1371,7 +1371,6 @@ extern char type_part[], type_disk[];
 
 extern void policyline(char *line, char *type);
 extern void policy_add(char *type, ...);
-extern void policy_free(void);
 
 extern void policy_use_udev(void);
 extern struct dev_policy *path_policy(char **paths, char *type);
