@@ -61,6 +61,10 @@ static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
 	return (a->metadata <= b->metadata);
 }
 
+/*
+ * Add an entry to the policy list. The list is kept sorted by name, value and
+ * metadata. An entry which is already on the list is not added again.
+ */
 static void pol_new(struct dev_policy **pol, char *name, const char *val,
 		    const char *metadata)
 {
@@ -97,82 +101,19 @@ static void pol_new(struct dev_policy **pol, char *name, const char *val,
 	}
 
 	n->metadata = real_metadata;
+
+	/* Find the first entry which is not less than the new one */
+	while (*pol && !pol_lesseq(n, *pol))
+		pol = &(*pol)->next;
+
+	/* Already on the list */
+	if (*pol && pol_lesseq(*pol, n)) {
+		free(n);
+		return;
+	}
+
 	n->next = *pol;
 	*pol = n;
-}
-
-static void pol_sort(struct dev_policy **pol)
-{
-	/* sort policy list in *pol by name/metadata/value
-	 * using merge sort
-	 */
-
-	struct dev_policy *pl[2];
-	pl[0] = *pol;
-	pl[1] = NULL;
-
-	do {
-		struct dev_policy **plp[2], *p[2];
-		int curr = 0;
-		struct dev_policy nul = { NULL, NULL, NULL, NULL };
-		struct dev_policy *prev = &nul;
-		int next = 0;
-
-		/* p[] are the two lists that we are merging.
-		 * plp[] are the ends of the two lists we create
-		 * from the merge.
-		 * 'curr' is which of plp[] that we are currently
-		 *   adding items to.
-		 * 'next' is which if p[] we will take the next
-		 *   item from.
-		 * 'prev' is that last value, which was placed in
-		 * plp[curr].
-		 */
-		plp[0] = &pl[0];
-		plp[1] = &pl[1];
-		p[0] = pl[0];
-		p[1] = pl[1];
-
-		/* take least of p[0] and p[1]
-		 * if it is larger than prev, add to
-		 * plp[curr], else swap curr then add
-		 */
-		while (p[0] || p[1]) {
-			if (p[next] == NULL ||
-			    (p[1-next] != NULL &&
-			     !(pol_lesseq(prev, p[1-next])
-			       ^pol_lesseq(prev, p[next])
-			       ^pol_lesseq(p[next], p[1-next])))
-				)
-				next = 1 - next;
-
-			if (!pol_lesseq(prev, p[next]))
-				curr = 1 - curr;
-
-			*plp[curr] = prev = p[next];
-			plp[curr] = &p[next]->next;
-			p[next] = p[next]->next;
-		}
-		*plp[0] = NULL;
-		*plp[1] = NULL;
-	} while (pl[0] && pl[1]);
-	if (pl[0])
-		*pol = pl[0];
-	else
-		*pol = pl[1];
-}
-
-static void pol_dedup(struct dev_policy *pol)
-{
-	/* This is a sorted list - remove duplicates. */
-	while (pol && pol->next) {
-		if (pol_lesseq(pol->next, pol)) {
-			struct dev_policy *tmp = pol->next;
-			pol->next = tmp->next;
-			free(tmp);
-		} else
-			pol = pol->next;
-	}
 }
 
 /*
@@ -435,8 +376,6 @@ struct dev_policy *path_policy(char **paths, char *type)
 		rules = rules->next;
 	}
 
-	pol_sort(&pol);
-	pol_dedup(pol);
 	return pol;
 }
 
@@ -538,8 +477,6 @@ void pol_add(struct dev_policy **pol,
 		    char *metadata)
 {
 	pol_new(pol, name, val, metadata);
-	pol_sort(pol);
-	pol_dedup(*pol);
 }
 
 static void free_paths(char **paths)
