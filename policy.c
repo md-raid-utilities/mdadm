@@ -310,12 +310,33 @@ static void pol_merge(struct dev_policy **pol, struct rule *rule)
 			pol_add(pol, r->name, r->value, metadata);
 }
 
+/*
+ * Return the domain of the rule with -part appended. The string is stored with
+ * the rule so it has a lifetime to match the rule.
+ */
+static char *rule_part_domain(struct rule *r, char *part)
+{
+	int len = strlen(r->value);
+	char *dom;
+
+	if (!r->dups)
+		r->dups = dl_head();
+
+	for (dom = dl_next(r->dups); dom != r->dups; dom = dl_next(dom))
+		if (strcmp(dom + len + 1, part) == 0)
+			return dom;
+
+	dom = dl_strndup(r->value, len + 1 + strlen(part));
+	strcat(strcat(dom, "-"), part);
+	dl_add(r->dups, dom);
+
+	return dom;
+}
+
 static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *part)
 {
 	/* copy any name assignments from rule into pol, appending
-	 * -part to any domain.  The string with -part appended is
-	 * stored with the rule so it has a lifetime to match
-	 * the rule.
+	 * -part to any domain.
 	 */
 	struct rule *r;
 	char *metadata = NULL;
@@ -326,25 +347,8 @@ static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *par
 	for (r = rule; r ; r = r->next) {
 		if (r->name == pol_act)
 			pol_add(pol, r->name, r->value, metadata);
-		else if (r->name == pol_domain) {
-			char *dom;
-			int len;
-			if (r->dups == NULL)
-				r->dups = dl_head();
-			len = strlen(r->value);
-			for (dom = dl_next(r->dups); dom != r->dups;
-			     dom = dl_next(dom))
-				if (strcmp(dom+len+1, part)== 0)
-					break;
-			if (dom == r->dups) {
-				char *newdom = dl_strndup(
-					r->value, len + 1 + strlen(part));
-				strcat(strcat(newdom, "-"), part);
-				dl_add(r->dups, newdom);
-				dom = newdom;
-			}
-			pol_add(pol, r->name, dom, metadata);
-		}
+		else if (r->name == pol_domain)
+			pol_add(pol, r->name, rule_part_domain(r, part), metadata);
 	}
 }
 
