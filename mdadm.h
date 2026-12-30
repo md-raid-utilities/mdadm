@@ -905,7 +905,7 @@ struct reshape {
  */
 typedef struct dev_policy {
 	struct dev_policy *next;
-	char *name;
+	const char *name;
 	const char *metadata;
 	const char *value;
 } dev_policy_t;
@@ -1354,36 +1354,18 @@ extern char pol_act[], pol_domain[], pol_metadata[], pol_auto[];
 		if (!(!_metadata || !item->metadata || _metadata == item->metadata)) \
 			; else
 
-/*
- * policy records read from mdadm are largely just name-value pairs.
- * The names are constants, not strdupped
- */
-struct pol_rule {
-	struct pol_rule *next;
-	char *type;	/* rule_policy or rule_part */
-	struct rule {
-		struct rule *next;
-		char *name;
-		char *value;
-		char *dups; /* duplicates of 'value' with a partNN appended */
-	} *rule;
-};
+extern char type_disk[];
 
-extern char rule_policy[], rule_part[];
-extern char rule_path[], rule_type[];
-extern char type_part[], type_disk[];
-
-extern void policyline(char *line, char *type);
-extern void policy_add(char *type, ...);
-extern void policy_free(void);
+extern void policyline(char *line, bool is_part);
+extern void policy_add_auto(const char *val, const char *metadata);
 
 extern void policy_use_udev(void);
-extern struct dev_policy *path_policy(char **paths, char *type);
+extern struct dev_policy *path_policy(char **paths, const char *type);
 extern struct dev_policy *disk_policy(struct mdinfo *disk);
 extern struct dev_policy *devid_policy(int devid);
 extern void dev_policy_free(struct dev_policy *p);
 
-extern void pol_add(struct dev_policy **pol, char *name, char *val, char *metadata);
+extern void pol_add(struct dev_policy **pol, const char *name, char *val, char *metadata);
 extern struct dev_policy *pol_find(struct dev_policy *pol, char *name);
 
 extern mdadm_status_t drive_test_and_add_policies(struct supertype *st, dev_policy_t **pols,

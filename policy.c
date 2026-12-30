@@ -43,8 +43,54 @@
  * particularly from a set of policy rules in mdadm.conf
  */
 
-static void pol_new(struct dev_policy **pol, char *name, const char *val,
-		    const char *metadata)
+static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
+{
+	int cmp;
+
+	if (a->name < b->name)
+		return 1;
+	if (a->name > b->name)
+		return 0;
+
+	cmp = strcmp(a->value, b->value);
+	if (cmp < 0)
+		return 1;
+	if (cmp > 0)
+		return 0;
+
+	return (a->metadata <= b->metadata);
+}
+
+static const char rule_path[] = "path";
+static const char rule_type[] = "type";
+
+char pol_metadata[] = "metadata";
+char pol_act[] = "action";
+char pol_domain[] = "domain";
+char pol_auto[] = "auto";
+
+/*
+ * Policy records read from mdadm.conf are largely just name-value pairs.
+ * The names are constants, not strdupped.
+ */
+struct rule {
+	struct rule *next;
+	const char *name;
+	char *value;
+	char *dups; /* duplicates of 'value' with a partNN appended */
+};
+
+struct pol_rule {
+	struct pol_rule *next;
+	bool is_part;	/* true for PART-POLICY, false for POLICY */
+	struct rule *rule;
+};
+
+/*
+ * Add an entry to the policy list. The list is kept sorted by name, value and
+ * metadata. An entry which is already on the list is not added again.
+ */
+void pol_add(struct dev_policy **pol, const char *name, char *val, char *metadata)
 {
 	struct dev_policy *n = xmalloc(sizeof(*n));
 	const char *real_metadata = NULL;
@@ -79,100 +125,19 @@ static void pol_new(struct dev_policy **pol, char *name, const char *val,
 	}
 
 	n->metadata = real_metadata;
+
+	/* Find the first entry which is not less than the new one */
+	while (*pol && !pol_lesseq(n, *pol))
+		pol = &(*pol)->next;
+
+	/* Already on the list */
+	if (*pol && pol_lesseq(*pol, n)) {
+		free(n);
+		return;
+	}
+
 	n->next = *pol;
 	*pol = n;
-}
-
-static int pol_lesseq(struct dev_policy *a, struct dev_policy *b)
-{
-	int cmp;
-
-	if (a->name < b->name)
-		return 1;
-	if (a->name > b->name)
-		return 0;
-
-	cmp = strcmp(a->value, b->value);
-	if (cmp < 0)
-		return 1;
-	if (cmp > 0)
-		return 0;
-
-	return (a->metadata <= b->metadata);
-}
-
-static void pol_sort(struct dev_policy **pol)
-{
-	/* sort policy list in *pol by name/metadata/value
-	 * using merge sort
-	 */
-
-	struct dev_policy *pl[2];
-	pl[0] = *pol;
-	pl[1] = NULL;
-
-	do {
-		struct dev_policy **plp[2], *p[2];
-		int curr = 0;
-		struct dev_policy nul = { NULL, NULL, NULL, NULL };
-		struct dev_policy *prev = &nul;
-		int next = 0;
-
-		/* p[] are the two lists that we are merging.
-		 * plp[] are the ends of the two lists we create
-		 * from the merge.
-		 * 'curr' is which of plp[] that we are currently
-		 *   adding items to.
-		 * 'next' is which if p[] we will take the next
-		 *   item from.
-		 * 'prev' is that last value, which was placed in
-		 * plp[curr].
-		 */
-		plp[0] = &pl[0];
-		plp[1] = &pl[1];
-		p[0] = pl[0];
-		p[1] = pl[1];
-
-		/* take least of p[0] and p[1]
-		 * if it is larger than prev, add to
-		 * plp[curr], else swap curr then add
-		 */
-		while (p[0] || p[1]) {
-			if (p[next] == NULL ||
-			    (p[1-next] != NULL &&
-			     !(pol_lesseq(prev, p[1-next])
-			       ^pol_lesseq(prev, p[next])
-			       ^pol_lesseq(p[next], p[1-next])))
-				)
-				next = 1 - next;
-
-			if (!pol_lesseq(prev, p[next]))
-				curr = 1 - curr;
-
-			*plp[curr] = prev = p[next];
-			plp[curr] = &p[next]->next;
-			p[next] = p[next]->next;
-		}
-		*plp[0] = NULL;
-		*plp[1] = NULL;
-	} while (pl[0] && pl[1]);
-	if (pl[0])
-		*pol = pl[0];
-	else
-		*pol = pl[1];
-}
-
-static void pol_dedup(struct dev_policy *pol)
-{
-	/* This is a sorted list - remove duplicates. */
-	while (pol && pol->next) {
-		if (pol_lesseq(pol->next, pol)) {
-			struct dev_policy *tmp = pol->next;
-			pol->next = tmp->next;
-			free(tmp);
-		} else
-			pol = pol->next;
-	}
 }
 
 /*
@@ -282,9 +247,9 @@ static char **disk_paths(struct mdinfo *disk)
 	return paths;
 }
 
-char type_part[] = "part";
+static const char type_part[] = "part";
 char type_disk[] = "disk";
-static char *disk_type(struct mdinfo *disk)
+static const char *disk_type(struct mdinfo *disk)
 {
 	char buf[30+20+20];
 	struct stat stb;
@@ -314,7 +279,7 @@ static int path_has_part(char *path, char **part)
 	return 1;
 }
 
-static int pol_match(struct rule *rule, char **paths, char *type, char **part)
+static int pol_match(struct rule *rule, char **paths, const char *type, char **part)
 {
 	/* Check if this rule matches on any path and type.
 	 * If 'part' is not NULL, then 'path' must end in -partN, which
@@ -354,62 +319,55 @@ static int pol_match(struct rule *rule, char **paths, char *type, char **part)
 	return pathok >= 0 && typeok >= 0;
 }
 
-static void pol_merge(struct dev_policy **pol, struct rule *rule)
+/*
+ * Return the domain of the rule with -part appended. The string is stored with
+ * the rule so it has a lifetime to match the rule.
+ */
+static char *rule_part_domain(struct rule *r, char *part)
 {
-	/* copy any name assignments from rule into pol */
-	struct rule *r;
-	char *metadata = NULL;
-	for (r = rule; r ; r = r->next)
-		if (r->name == pol_metadata)
-			metadata = r->value;
+	int len = strlen(r->value);
+	size_t size;
+	char *dom;
 
-	for (r = rule; r ; r = r->next)
-		if (r->name == pol_act ||
-		    r->name == pol_domain ||
-		    r->name == pol_auto)
-			pol_new(pol, r->name, r->value, metadata);
+	if (!r->dups)
+		r->dups = dl_head();
+
+	for (dom = dl_next(r->dups); dom != r->dups; dom = dl_next(dom))
+		if (strcmp(dom + len + 1, part) == 0)
+			return dom;
+
+	/* domain, '-', part and the terminating null byte */
+	size = len + 1 + strlen(part) + 1;
+	dom = dl_alloc(size);
+	snprintf(dom, size, "%s-%s", r->value, part);
+	dl_add(r->dups, dom);
+
+	return dom;
 }
 
-static void pol_merge_part(struct dev_policy **pol, struct rule *rule, char *part)
+/*
+ * Copy any name assignments from the rule into pol. For a part-policy rule
+ * "auto" is not copied and -part is appended to any domain.
+ */
+static void pol_merge(struct dev_policy **pol, struct pol_rule *pr, char *part)
 {
-	/* copy any name assignments from rule into pol, appending
-	 * -part to any domain.  The string with -part appended is
-	 * stored with the rule so it has a lifetime to match
-	 * the rule.
-	 */
-	struct rule *r;
 	char *metadata = NULL;
-	for (r = rule; r ; r = r->next)
+	struct rule *r;
+
+	for (r = pr->rule; r; r = r->next)
 		if (r->name == pol_metadata)
 			metadata = r->value;
 
-	for (r = rule; r ; r = r->next) {
-		if (r->name == pol_act)
-			pol_new(pol, r->name, r->value, metadata);
-		else if (r->name == pol_domain) {
-			char *dom;
-			int len;
-			if (r->dups == NULL)
-				r->dups = dl_head();
-			len = strlen(r->value);
-			for (dom = dl_next(r->dups); dom != r->dups;
-			     dom = dl_next(dom))
-				if (strcmp(dom+len+1, part)== 0)
-					break;
-			if (dom == r->dups) {
-				char *newdom = dl_strndup(
-					r->value, len + 1 + strlen(part));
-				strcat(strcat(newdom, "-"), part);
-				dl_add(r->dups, newdom);
-				dom = newdom;
-			}
-			pol_new(pol, r->name, dom, metadata);
-		}
+	for (r = pr->rule; r; r = r->next) {
+		if (r->name == pol_domain && pr->is_part)
+			pol_add(pol, r->name, rule_part_domain(r, part), metadata);
+		else if (r->name == pol_act || r->name == pol_domain ||
+			 (r->name == pol_auto && !pr->is_part))
+			pol_add(pol, r->name, r->value, metadata);
 	}
 }
 
 static struct pol_rule *config_rules = NULL;
-static struct pol_rule **config_rules_end = NULL;
 static int config_rules_has_path = 0;
 
 /*
@@ -418,7 +376,7 @@ static int config_rules_has_path = 0;
  * path_policy() gathers policy information for the
  * disk described in the given a 'path' and a 'type'.
  */
-struct dev_policy *path_policy(char **paths, char *type)
+struct dev_policy *path_policy(char **paths, const char *type)
 {
 	struct pol_rule *rules;
 	struct dev_policy *pol = NULL;
@@ -427,17 +385,15 @@ struct dev_policy *path_policy(char **paths, char *type)
 
 	while (rules) {
 		char *part = NULL;
-		if (rules->type == rule_policy)
+		if (!rules->is_part)
 			if (pol_match(rules->rule, paths, type, NULL))
-				pol_merge(&pol, rules->rule);
-		if (rules->type == rule_part && strcmp(type, type_part) == 0)
+				pol_merge(&pol, rules, NULL);
+		if (rules->is_part && strcmp(type, type_part) == 0)
 			if (pol_match(rules->rule, paths, type_disk, &part))
-					pol_merge_part(&pol, rules->rule, part);
+				pol_merge(&pol, rules, part);
 		rules = rules->next;
 	}
 
-	pol_sort(&pol);
-	pol_dedup(pol);
 	return pol;
 }
 
@@ -534,15 +490,6 @@ mdadm_status_t mddev_test_and_add_drive_policies(struct supertype *st, dev_polic
 	return ret;
 }
 
-void pol_add(struct dev_policy **pol,
-		    char *name, char *val,
-		    char *metadata)
-{
-	pol_new(pol, name, val, metadata);
-	pol_sort(pol);
-	pol_dedup(*pol);
-}
-
 static void free_paths(char **paths)
 {
 	int i;
@@ -562,7 +509,7 @@ static void free_paths(char **paths)
 struct dev_policy *disk_policy(struct mdinfo *disk)
 {
 	char **paths = NULL;
-	char *type = disk_type(disk);
+	const char *type = disk_type(disk);
 	struct dev_policy *pol = NULL;
 
 	if (config_rules_has_path)
@@ -586,43 +533,34 @@ struct dev_policy *devid_policy(int dev)
  * process policy rules read from config file.
  */
 
-char rule_path[] = "path";
-char rule_type[] = "type";
-
-char rule_policy[] = "policy";
-char rule_part[] = "part-policy";
-
-char pol_metadata[] = "metadata";
-char pol_act[] = "action";
-char pol_domain[] = "domain";
-char pol_auto[] = "auto";
-
-static int try_rule(char *w, char *name, struct rule **rp)
+static void rule_add(struct rule **rp, const char *name, const char *value)
 {
-	struct rule *r;
+	struct rule *r = xmalloc(sizeof(*r));
+
+	r->next = *rp;
+	r->name = name;
+	r->value = xstrdup(value);
+	r->dups = NULL;
+	*rp = r;
+}
+
+static int try_rule(char *w, const char *name, struct rule **rp)
+{
 	int len = strlen(name);
 	if (strncmp(w, name, len) != 0 ||
 	    w[len] != '=')
 		return 0;
-	r = xmalloc(sizeof(*r));
-	r->next = *rp;
-	r->name = name;
-	r->value = xstrdup(w+len+1);
-	r->dups = NULL;
-	*rp = r;
+	rule_add(rp, name, w + len + 1);
 	return 1;
 }
 
-void policyline(char *line, char *type)
+void policyline(char *line, bool is_part)
 {
 	struct pol_rule *pr;
 	char *w;
 
-	if (config_rules_end == NULL)
-		config_rules_end = &config_rules;
-
 	pr = xmalloc(sizeof(*pr));
-	pr->type = type;
+	pr->is_part = is_part;
 	pr->rule = NULL;
 	for (w = dl_next(line); w != line ; w = dl_next(w)) {
 		if (try_rule(w, rule_path, &pr->rule))
@@ -639,53 +577,18 @@ void policyline(char *line, char *type)
 	config_rules = pr;
 }
 
-void policy_add(char *type, ...)
+/* Add "POLICY auto=@val metadata=@metadata" rule */
+void policy_add_auto(const char *val, const char *metadata)
 {
-	va_list ap;
 	struct pol_rule *pr;
-	char *name, *val;
 
 	pr = xmalloc(sizeof(*pr));
-	pr->type = type;
+	pr->is_part = false;
 	pr->rule = NULL;
-
-	va_start(ap, type);
-	while ((name = va_arg(ap, char*)) != NULL) {
-		struct rule *r;
-
-		val = va_arg(ap, char*);
-		r = xmalloc(sizeof(*r));
-		r->next = pr->rule;
-		r->name = name;
-		r->value = xstrdup(val);
-		r->dups = NULL;
-		pr->rule = r;
-	}
+	rule_add(&pr->rule, pol_auto, val);
+	rule_add(&pr->rule, pol_metadata, metadata);
 	pr->next = config_rules;
 	config_rules = pr;
-	va_end(ap);
-}
-
-void policy_free(void)
-{
-	while (config_rules) {
-		struct pol_rule *pr = config_rules;
-		struct rule *r;
-
-		config_rules = config_rules->next;
-
-		for (r = pr->rule; r; ) {
-			struct rule *next = r->next;
-			free(r->value);
-			if (r->dups)
-				free_line(r->dups);
-			free(r);
-			r = next;
-		}
-		free(pr);
-	}
-	config_rules_end = NULL;
-	config_rules_has_path = 0;
 }
 
 void dev_policy_free(struct dev_policy *p)
@@ -777,20 +680,6 @@ static struct domainlist **domain_merge_one(struct domainlist **domp,
 	}
 	return domp;
 }
-
-#if (DEBUG)
-void dump_policy(struct dev_policy *policy)
-{
-	while (policy) {
-		dprintf("policy: %p name: %s value: %s metadata: %s\n",
-			policy,
-			policy->name,
-			policy->value,
-			policy->metadata);
-		policy = policy->next;
-	}
-}
-#endif
 
 void domain_merge(struct domainlist **domp, struct dev_policy *pollist,
 			 const char *metadata)
@@ -931,15 +820,15 @@ int policy_check_path(struct mdinfo *disk, struct map_ent *array)
 }
 
 /* invocation of udev rule file */
-char udev_template_start[] =
+static char udev_template_start[] =
 "# do not edit this file, it is automatically generated by mdadm\n"
 "\n";
 
-/* find rule named rule_type and return its value */
-char *find_rule(struct rule *rule, char *rule_type)
+/* find rule with the given name and return its value */
+static char *find_rule(struct rule *rule, const char *name)
 {
 	while (rule) {
-		if (rule->name == rule_type)
+		if (rule->name == name)
 			return rule->value;
 
 		rule = rule->next;
@@ -958,11 +847,11 @@ char *find_rule(struct rule *rule, char *rule_type)
 "RUN+=\"" BINDIR "/mdadm --incremental $env{DEVNAME}\"\n"
 
 /* Write rule in the rule file. Use format from UDEV_RULE_FORMAT */
-int write_rule(struct rule *rule, int fd, int force_part)
+static int write_rule(struct rule *rule, int fd, int force_part)
 {
 	char line[1024];
 	char *pth = find_rule(rule, rule_path);
-	char *typ = find_rule(rule, rule_type);
+	const char *typ = find_rule(rule, rule_type);
 	if (!pth)
 		return -1;
 
@@ -979,15 +868,13 @@ int write_rule(struct rule *rule, int fd, int force_part)
  * file. Take only those with paths, only first occurrence if paths are equal
  * and if actions supports handling of spares (>=act_spare_same_slot)
  */
-int generate_entries(int fd)
+static int generate_entries(int fd)
 {
 	struct pol_rule *loop, *dup;
 	char *loop_value, *dup_value;
 	int duplicate;
 
 	for (loop = config_rules; loop; loop = loop->next) {
-		if (loop->type != rule_policy && loop->type != rule_part)
-			continue;
 		duplicate = 0;
 
 		/* only policies with paths and with actions supporting
@@ -999,7 +886,7 @@ int generate_entries(int fd)
 		if (!loop_value)
 			continue;
 		for (dup = config_rules; dup != loop; dup = dup->next) {
-			if (dup->type != rule_policy && loop->type != rule_part)
+			if (dup->is_part && !loop->is_part)
 				continue;
 			dup_value = find_rule(dup->rule, pol_act);
 			if (!dup_value || map_act(dup_value) < act_spare_same_slot)
@@ -1015,7 +902,7 @@ int generate_entries(int fd)
 
 		/* not a dup or first occurrence */
 		if (!duplicate)
-			if (!write_rule(loop->rule, fd, loop->type == rule_part) )
+			if (!write_rule(loop->rule, fd, loop->is_part))
 				return 0;
 	}
 	return 1;
