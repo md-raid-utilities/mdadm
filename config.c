@@ -950,14 +950,12 @@ void autoline(char *line)
 		if (seen[i])
 			/* already know about this metadata */
 			continue;
-		policy_add(rule_policy, pol_auto, val, pol_metadata,
-			   superlist[i]->name, NULL);
+		policy_add_auto(val, superlist[i]->name);
 		seen[i] = 1;
 	}
 	for (i = 0; i < super_cnt; i++)
 		if (!seen[i])
-			policy_add(rule_policy, pol_auto, dflt, pol_metadata,
-				   superlist[i]->name, NULL);
+			policy_add_auto(dflt, superlist[i]->name);
 
 	free(seen);
 }

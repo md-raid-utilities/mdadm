@@ -1370,7 +1370,7 @@ extern char rule_path[], rule_type[];
 extern char type_part[], type_disk[];
 
 extern void policyline(char *line, char *type);
-extern void policy_add(char *type, ...);
+extern void policy_add_auto(const char *val, const char *metadata);
 
 extern void policy_use_udev(void);
 extern struct dev_policy *path_policy(char **paths, char *type);

@@ -569,24 +569,18 @@ void policyline(char *line, char *type)
 	config_rules = pr;
 }
 
-void policy_add(char *type, ...)
+/* Add "POLICY auto=@val metadata=@metadata" rule */
+void policy_add_auto(const char *val, const char *metadata)
 {
-	va_list ap;
 	struct pol_rule *pr;
-	char *name, *val;
 
 	pr = xmalloc(sizeof(*pr));
-	pr->type = type;
+	pr->type = rule_policy;
 	pr->rule = NULL;
-
-	va_start(ap, type);
-	while ((name = va_arg(ap, char*)) != NULL) {
-		val = va_arg(ap, char*);
-		rule_add(&pr->rule, name, val);
-	}
+	rule_add(&pr->rule, pol_auto, val);
+	rule_add(&pr->rule, pol_metadata, metadata);
 	pr->next = config_rules;
 	config_rules = pr;
-	va_end(ap);
 }
 
 void dev_policy_free(struct dev_policy *p)
