@@ -525,19 +525,24 @@ char pol_act[] = "action";
 char pol_domain[] = "domain";
 char pol_auto[] = "auto";
 
+static void rule_add(struct rule **rp, char *name, const char *value)
+{
+	struct rule *r = xmalloc(sizeof(*r));
+
+	r->next = *rp;
+	r->name = name;
+	r->value = xstrdup(value);
+	r->dups = NULL;
+	*rp = r;
+}
+
 static int try_rule(char *w, char *name, struct rule **rp)
 {
-	struct rule *r;
 	int len = strlen(name);
 	if (strncmp(w, name, len) != 0 ||
 	    w[len] != '=')
 		return 0;
-	r = xmalloc(sizeof(*r));
-	r->next = *rp;
-	r->name = name;
-	r->value = xstrdup(w+len+1);
-	r->dups = NULL;
-	*rp = r;
+	rule_add(rp, name, w + len + 1);
 	return 1;
 }
 
@@ -576,15 +581,8 @@ void policy_add(char *type, ...)
 
 	va_start(ap, type);
 	while ((name = va_arg(ap, char*)) != NULL) {
-		struct rule *r;
-
 		val = va_arg(ap, char*);
-		r = xmalloc(sizeof(*r));
-		r->next = pr->rule;
-		r->name = name;
-		r->value = xstrdup(val);
-		r->dups = NULL;
-		pr->rule = r;
+		rule_add(&pr->rule, name, val);
 	}
 	pr->next = config_rules;
 	config_rules = pr;
